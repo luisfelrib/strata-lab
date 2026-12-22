@@ -1,24 +1,12 @@
 # Architecture, Strata Mechanics & Kernel Guardrails
 
-## Why Strata Is `1.7–2.9×` Faster on 12 GB Ampere+ GPUs
+## 1. High-Level 3-Tier Architecture (12 GB RTX + 32 GB RAM + NVMe)
+
+<p align="center">
+  <img src="assets/architecture.svg" alt="strata-lab 3-tier memory and kernel guardrail architecture on 12 GB RTX GPU" width="880" />
+</p>
 
 Running `Qwen4-35B-A3B` (`35B` MoE + `20.5B` Engram = `56B` total parameters) on a `12 GB` GPU with `32 GB` DDR4 RAM hits three bottlenecks in traditional engines: PCIe expert stalls, host-RAM KV latency at `128K–500K`, and speculative draft VRAM bloat. JetBrains' Strata fork (`junie-0385cd90c`) attacks all three simultaneously:
-
-```text
-RTX 3060 12 GB (~11.4 GiB free on desktop)
- ├─ 1.00 GiB  Reserved for GNOME / Wayland / Browser (--vram-reserve-mib 1024)
- ├─ ~2.2 GiB  Dense core (30x Gated DeltaNet + 10x QSA + shared experts + arena)
- ├─ 0.21 GiB  Slim DFlash2 block-diffusion drafter (q4_0-selq4.pack, 0 MiB extra LM head!)
- ├─ ~0.9 GiB  Compact INT8 resident KV hot window (--kv int8 --kv-resident 16384) + Vision mmproj
- └─ ~6.5 GiB  Dynamic GPU Resident Expert Pool + adaptive rotation
-                ↕  O(1) pointer flip (1 GiB RAM shadow pool + background idle D2H backup)
-Host DDR4 (~19.4–23.1 GiB pinned on 32 GB host, Swap=0)
- ├─ Full 256-expert MoE pool + 1 GiB background shadow buffer (--resident-shadow-mb 1024 --shadow-bg-d2h 32)
- └─ INT8 Sparse KV spillover (304K–500K) with 1-layer-early async H2D prefetch (--kv-early-pf on --kv-early-lead 1)
-                ↕  Sparse row reads (~KB/token, direct NVMe I/O)
-NVMe SSD (0 GiB pinned in RAM/VRAM)
- └─ 10.73 GiB Engram PLE table (--ple-io direct, hardlinked once across quants & repos)
-```
 
 ### The Five Engine Wins Activated by `run_strata_safe.py`
 1. **1 GiB Background Shadow Pool (`--resident-shadow-mb 1024 --shadow-bg-d2h 32`):** copies cold GPU experts back to RAM during idle PCIe windows so expert cache swaps become instant `O(1)` pointer flips without stalling decode — saving ~10 GiB RAM vs full mirroring.
@@ -29,7 +17,61 @@ NVMe SSD (0 GiB pinned in RAM/VRAM)
 
 ---
 
-## `strata-lab` Safety Guardrails
+## 2. Inference & Prefetch Dataflow (Mermaid)
+
+```mermaid
+flowchart LR
+    REQ["Client Request<br/>OpenCode / web_chat.py (:19239) / chat_tui.py"] --> GUARD["run_strata_safe.py<br/>systemd-run (Swap=0) + choom +900"]
+    GUARD --> API["Strata OpenAI & Anthropic API<br/>127.0.0.1:19238/v1"]
+
+    subgraph GPU["Tier 1 · GPU VRAM (12 GB GDDR6 · 1 GiB Desktop Reserve)"]
+        CORE["Dense Core + Vision<br/>30x DeltaNet · 10x QSA · mmproj"]
+        DF2["Slim DFlash2 (213 MiB)<br/>Reuses Main LM Head (0 MiB extra)"]
+        HOTKV["INT8 Resident KV (16K)"]
+        EXP["Resident Expert Pool (~6.5 GiB)<br/>91-95% Hit Rate"]
+    end
+
+    subgraph RAM["Tier 2 · Host DDR4 (19.4–23.1 GiB Pinned · Swap=0)"]
+        SHADOW["1 GiB Background Shadow Buffer<br/>Idle D2H Backup -> O(1) Swaps"]
+        SPKV["INT8 Sparse KV (304K–500K)<br/>1-Layer-Early Async H2D Prefetch"]
+        POOL["Full 256-Expert MoE Pool"]
+    end
+
+    subgraph SSD["Tier 3 · NVMe SSD (Zero Duplication)"]
+        PLE["10.73 GiB Engram PLE<br/>Direct NVMe I/O (~KB/tok)"]
+    end
+
+    API --> CORE
+    CORE <--> DF2
+    CORE <--> HOTKV
+    CORE <--> EXP
+    SPKV -->|"1-layer-early prefetch"| HOTKV
+    EXP <-->|"O(1) swap / idle D2H"| SHADOW
+    SHADOW --- POOL
+    PLE -->|"--ple-io direct"| CORE
+```
+
+---
+
+## 3. Repository Organization & Shared Storage (Mermaid)
+
+```mermaid
+flowchart TB
+    MAKE["Makefile / CLI Entrypoints"] --> SETUP["scripts/setup_strata.py<br/>SHA-256 Engine + DFlash2 Pack + Bundle Prep"]
+    MAKE --> SAFE["scripts/run_strata_safe.py<br/>VRAM Pre-flight + SM>=8.0 + cgroup v2"]
+    MAKE --> WEB["scripts/web_chat.py (:19239)<br/>Dark-Glass UI + Unbuffered SSE Proxy"]
+    MAKE --> TUI["scripts/chat_tui.py<br/>Streaming Terminal Chat"]
+    MAKE --> EVAL["scripts/bench_strata.py & coding_eval.py<br/>Warm Matrix + 8-Task Coding + 4K→328K Curve"]
+
+    DOCK["local-llm-dock<br/>(Multi-Engine GNOME Tray)"] -.->|"imports dock-profile.json"| SAFE
+    SETUP --> STORAGE["scripts/model_storage.py<br/>~/.local/share/llm-models (XDG Shared)"]
+    STORAGE -->|"hardlink 0 B extra"| BUNDLE["bundles/Qwen4-35B-A3B-UD-Q3_K_XL/<br/>trunk40.gguf + pack/ + ple.gguf + mmproj"]
+    SAFE --> BUNDLE
+```
+
+---
+
+## 4. `strata-lab` Safety Guardrails
 
 | Guardrail | Mechanism | Why It Matters |
 | :--- | :--- | :--- |

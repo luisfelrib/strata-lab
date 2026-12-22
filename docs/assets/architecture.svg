@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 390" width="900" height="390" role="img" aria-label="strata-lab 3-Tier Memory and Guardrails Architecture">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070d1b"/>
+      <stop offset="100%" stop-color="#0f1b33"/>
+    </linearGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <marker id="arrC" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#38bdf8"/>
+    </marker>
+    <marker id="arrG" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+      <path d="M 0 1 L 10 5 L 0 9 z" fill="#34d399"/>
+    </marker>
+  </defs>
+
+  <rect x="2" y="2" width="896" height="386" rx="18" fill="url(#bg)" stroke="#1e3a5f" stroke-width="1.5"/>
+  <text x="28" y="34" fill="#f8fafc" font-family="ui-sans-serif, system-ui, Ubuntu, sans-serif" font-size="16" font-weight="800">STRATA-LAB — 3-TIER MEMORY &amp; KERNEL GUARDRAIL ARCHITECTURE (12 GB RTX)</text>
+  <line x1="28" y1="46" x2="872" y2="46" stroke="url(#accent)" stroke-opacity="0.45" stroke-width="1.2"/>
+
+  <!-- Top Strip: Clients -> Guarded Launcher -->
+  <rect x="28" y="60" width="330" height="58" rx="12" fill="#101d38" stroke="#38bdf8" stroke-width="1.4"/>
+  <text x="44" y="83" fill="#bae6fd" font-family="ui-monospace, monospace" font-size="11" font-weight="700">LOCAL INTERFACES (STDLIB ONLY)</text>
+  <text x="44" y="104" fill="#f1f5f9" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5">web_chat.py (:19239) · chat_tui.py · OpenCode v2</text>
+
+  <line x1="358" y1="89" x2="404" y2="89" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrC)"/>
+  <text x="381" y="81" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="9.5" text-anchor="middle">:19238</text>
+
+  <rect x="408" y="60" width="464" height="58" rx="12" fill="#1b1536" stroke="#a78bfa" stroke-width="1.5"/>
+  <text x="424" y="83" fill="#ddd6fe" font-family="ui-monospace, monospace" font-size="11" font-weight="700">GUARDED LAUNCHER (run_strata_safe.py)</text>
+  <text x="424" y="104" fill="#e2e8f0" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12.5">systemd-run MemorySwapMax=0 · choom +900 · --vram-reserve-mib 1024</text>
+
+  <line x1="640" y1="118" x2="640" y2="140" stroke="#38bdf8" stroke-width="1.8" marker-end="url(#arrC)"/>
+
+  <!-- TIER 1: GPU VRAM (12 GB GDDR6) -->
+  <rect x="28" y="144" width="844" height="82" rx="14" fill="#0d1e3a" stroke="#3b82f6" stroke-width="1.8"/>
+  <text x="44" y="166" fill="#60a5fa" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">TIER 1 — GPU VRAM (12 GB GDDR6 · 360 GB/s · Native SM 8.6 Tensor-Core Kernels)</text>
+  <!-- Sub-blocks inside VRAM -->
+  <rect x="44" y="176" width="110" height="38" rx="8" fill="#1e293b" stroke="#64748b"/>
+  <text x="99" y="193" fill="#cbd5e1" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">1.0 GiB Free</text>
+  <text x="99" y="207" fill="#94a3b8" font-family="ui-sans-serif, sans-serif" font-size="9.5" text-anchor="middle">Desktop Reserve</text>
+
+  <rect x="162" y="176" width="160" height="38" rx="8" fill="#172554" stroke="#3b82f6"/>
+  <text x="242" y="193" fill="#bfdbfe" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">~2.2 GiB Core + Vision</text>
+  <text x="242" y="207" fill="#93c5fd" font-family="ui-sans-serif, sans-serif" font-size="9.5" text-anchor="middle">30x DeltaNet · 10x QSA · mmproj</text>
+
+  <rect x="330" y="176" width="142" height="38" rx="8" fill="#2e1065" stroke="#a78bfa"/>
+  <text x="401" y="193" fill="#ddd6fe" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">0.21 GiB DFlash2</text>
+  <text x="401" y="207" fill="#c4b5fd" font-family="ui-sans-serif, sans-serif" font-size="9.5" text-anchor="middle">0 MiB extra LM head</text>
+
+  <rect x="480" y="176" width="128" height="38" rx="8" fill="#083344" stroke="#22d3ee"/>
+  <text x="544" y="193" fill="#a5f3fc" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">~0.9 GiB Hot KV</text>
+  <text x="544" y="207" fill="#67e8f9" font-family="ui-sans-serif, sans-serif" font-size="9.5" text-anchor="middle">INT8 16K Resident</text>
+
+  <rect x="616" y="176" width="240" height="38" rx="8" fill="#064e3b" stroke="#10b981"/>
+  <text x="736" y="193" fill="#a7f3d0" font-family="ui-monospace, monospace" font-size="10.5" font-weight="700" text-anchor="middle">~6.5 GiB Resident Expert Pool</text>
+  <text x="736" y="207" fill="#6ee7b7" font-family="ui-sans-serif, sans-serif" font-size="9.5" text-anchor="middle">91–95% Hit Rate · O(1) Swap</text>
+
+  <!-- PCIe Arrows between Tier 1 & Tier 2 -->
+  <line x1="544" y1="226" x2="544" y2="246" stroke="#38bdf8" stroke-width="1.8" marker-start="url(#arrC)" marker-end="url(#arrC)"/>
+  <text x="532" y="240" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="9.5" text-anchor="end">1-layer-early async KV prefetch</text>
+  <line x1="736" y1="226" x2="736" y2="246" stroke="#34d399" stroke-width="1.8" marker-start="url(#arrG)" marker-end="url(#arrG)"/>
+  <text x="748" y="240" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="9.5">idle D2H backup</text>
+
+  <!-- TIER 2: Host RAM -->
+  <rect x="28" y="250" width="844" height="58" rx="14" fill="#131c31" stroke="#38bdf8" stroke-width="1.5"/>
+  <text x="44" y="272" fill="#7dd3fc" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">TIER 2 — HOST RAM (32 GB DDR4 · 19.4–23.1 GiB Used · Swap=0)</text>
+  <text x="44" y="294" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">Full 256-Expert Pool (Q3_K_XL / IQ4_XS)  ·  1 GiB Background Shadow Buffer  ·  INT8 Sparse KV Spillover (304K–500K)</text>
+
+  <!-- Arrow between Tier 2 & Tier 3 -->
+  <line x1="450" y1="308" x2="450" y2="324" stroke="#34d399" stroke-width="1.6" marker-end="url(#arrG)"/>
+
+  <!-- TIER 3: NVMe SSD -->
+  <rect x="28" y="328" width="844" height="44" rx="12" fill="#0b2220" stroke="#10b981" stroke-width="1.5"/>
+  <text x="44" y="355" fill="#6ee7b7" font-family="ui-monospace, monospace" font-size="11.5" font-weight="700">TIER 3 — NVMe DIRECT PLE</text>
+  <text x="242" y="355" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, sans-serif" font-size="12">10.73 GiB Engram (--ple-io direct, ~KB/tok, 0 GiB pinned) · Hardlinked from ~/.local/share/llm-models</text>
+</svg>

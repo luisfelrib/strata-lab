@@ -87,6 +87,10 @@ All numbers measured on the **same consumer desktop**: **NVIDIA RTX 3060 12 GB (
 
 ## Architecture, Guardrails & Local Interfaces
 
+<p align="center">
+  <img src="docs/assets/architecture.svg" alt="strata-lab 3-tier memory and guardrail architecture" width="880" />
+</p>
+
 ### 1. Kernel Guardrails (`scripts/run_strata_safe.py`)
 Every launch runs through `scripts/run_strata_safe.py` with four safety layers:
 1. **Linux cgroup v2 + OOM isolation:** wraps `run-strata.sh` with `systemd-run --user --scope -p MemoryHigh=<total-6G> -p MemoryMax=<total-4G> -p MemorySwapMax=0` and `choom -n +900` so the desktop/terminal never stalls or dies.
