@@ -87,8 +87,58 @@ HTML_PAGE = r"""<!doctype html>
   .think {
     margin-bottom: 8px; padding: 7px 10px; border-radius: 9px;
     background: rgba(155,123,255,.08); border: 1px solid rgba(155,123,255,.25); font-size: 12.5px; color: #c7cef0;
+    transition: border-color .25s ease, box-shadow .25s ease, background .25s ease;
   }
-  .think summary { cursor: pointer; color: #b9a4ff; font-weight: 600; user-select: none; }
+  .think.active {
+    border-color: rgba(155,123,255,.58);
+    background: linear-gradient(135deg, rgba(155,123,255,.14), rgba(106,166,255,.09));
+    box-shadow: 0 0 18px rgba(155,123,255,.18);
+  }
+  .think summary {
+    cursor: pointer; color: #b9a4ff; font-weight: 600; user-select: none;
+    display: flex; align-items: center; gap: 8px; list-style: none;
+  }
+  .think summary::-webkit-details-marker { display: none; }
+  .think summary::before {
+    content: '▸'; font-size: 11px; color: var(--muted); transition: transform .18s ease;
+  }
+  .think[open] summary::before { transform: rotate(90deg); }
+  .think-spinner {
+    width: 13px; height: 13px; border-radius: 50%; flex-shrink: 0;
+    border: 2px solid rgba(155,123,255,.28); border-top-color: #c4b5fd; border-right-color: var(--accent);
+    animation: strata-spin .75s linear infinite;
+    display: none;
+  }
+  .think.active .think-spinner { display: inline-block; }
+  .think-label { display: inline-block; }
+  .think.active .think-label {
+    background: linear-gradient(90deg, #a78bfa 0%, #e0e7ff 40%, #67e8f9 60%, #a78bfa 100%);
+    background-size: 220% 100%;
+    -webkit-background-clip: text; background-clip: text; color: transparent;
+    animation: strata-shimmer 1.8s linear infinite;
+  }
+  .think-timer { margin-left: auto; font-size: 11px; font-weight: 500; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .think-body { margin-top: 6px; padding-top: 6px; border-top: 1px solid rgba(155,123,255,.16); }
+  .typing-indicator {
+    display: inline-flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12.5px; padding: 2px 0;
+  }
+  .typing-dots { display: inline-flex; gap: 4px; align-items: center; }
+  .typing-dots span {
+    width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+    animation: strata-bounce 1.2s infinite ease-in-out;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: .18s; background: var(--accent2); }
+  .typing-dots span:nth-child(3) { animation-delay: .36s; background: var(--ok); }
+  @keyframes strata-spin { to { transform: rotate(360deg); } }
+  @keyframes strata-shimmer { 0% { background-position: 100% 0; } 100% { background-position: -120% 0; } }
+  @keyframes strata-bounce {
+    0%, 80%, 100% { transform: scale(.65); opacity: .38; }
+    40% { transform: scale(1.1); opacity: 1; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .think-spinner, .think.active .think-label, .typing-dots span { animation: none; }
+    .think.active .think-label { color: #c4b5fd; background: none; }
+  }
   .meta { margin-top: 8px; font-size: 11.5px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
   pre { background: var(--code-bg); padding: 10px 12px; border-radius: 9px; overflow-x: auto; border: 1px solid rgba(255,255,255,.08); margin: 8px 0; }
   code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; }
@@ -105,6 +155,16 @@ HTML_PAGE = r"""<!doctype html>
   textarea:focus { border-color: var(--accent); }
   .img-bar { display: none; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); }
   .img-bar.show { display: flex; }
+  .chat-wrap { position: relative; flex: 1; min-height: 0; display: flex; flex-direction: column; }
+  #chat { flex: 1; min-height: 0; }
+  #jumpBottomBtn {
+    position: absolute; right: 16px; bottom: 14px; z-index: 5; display: none;
+    background: rgba(16, 22, 38, 0.92); color: var(--text);
+    border: 1px solid rgba(106,166,255,.45); border-radius: 999px; padding: 5px 12px;
+    font-size: 12px; font-weight: 600; box-shadow: 0 6px 18px rgba(0,0,0,.45);
+    backdrop-filter: blur(10px);
+  }
+  #jumpBottomBtn.show { display: inline-flex; align-items: center; gap: 5px; }
 </style>
 </head>
 <body>
@@ -131,7 +191,10 @@ HTML_PAGE = r"""<!doctype html>
     </div>
   </header>
 
-  <main id="chat"></main>
+  <div class="chat-wrap">
+    <main id="chat"></main>
+    <button id="jumpBottomBtn" type="button" title="Jump to latest">↓ Latest</button>
+  </div>
 
   <div class="composer">
     <div id="imgBar" class="img-bar">
@@ -150,6 +213,7 @@ HTML_PAGE = r"""<!doctype html>
 
 <script>
 const chatEl = document.getElementById('chat');
+const jumpBottomBtn = document.getElementById('jumpBottomBtn');
 const promptEl = document.getElementById('prompt');
 const sendBtn = document.getElementById('sendBtn');
 const thinkEl = document.getElementById('thinkToggle');
@@ -162,6 +226,51 @@ let activeModel = 'qwen4-35b-a3b';
 let history = [];
 let pendingImageDataUrl = null;
 let abortCtrl = null;
+let autoScroll = true;
+let lastScrollTop = 0;
+
+function isNearBottom() {
+  return (chatEl.scrollHeight - chatEl.scrollTop - chatEl.clientHeight) < 24;
+}
+function updateJumpButton() {
+  const canScroll = chatEl.scrollHeight > chatEl.clientHeight + 48;
+  jumpBottomBtn.classList.toggle('show', canScroll && !autoScroll);
+}
+function scrollToBottomIfFollowing() {
+  if (autoScroll) {
+    chatEl.scrollTop = chatEl.scrollHeight;
+    lastScrollTop = chatEl.scrollTop;
+  }
+  updateJumpButton();
+}
+chatEl.addEventListener('wheel', e => {
+  if (e.deltaY < 0) {
+    autoScroll = false;
+    updateJumpButton();
+  }
+}, {passive: true});
+chatEl.addEventListener('touchstart', () => {
+  if (!isNearBottom()) {
+    autoScroll = false;
+    updateJumpButton();
+  }
+}, {passive: true});
+chatEl.addEventListener('scroll', () => {
+  const cur = chatEl.scrollTop;
+  if (cur < lastScrollTop - 2) {
+    autoScroll = false;
+  } else if (isNearBottom()) {
+    autoScroll = true;
+  }
+  lastScrollTop = cur;
+  updateJumpButton();
+}, {passive: true});
+jumpBottomBtn.onclick = () => {
+  autoScroll = true;
+  chatEl.scrollTop = chatEl.scrollHeight;
+  lastScrollTop = chatEl.scrollTop;
+  updateJumpButton();
+};
 
 function escHtml(s) {
   return s.replace(/[&<>]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));
@@ -213,7 +322,7 @@ promptEl.addEventListener('paste', e => {
     if (it.type.startsWith('image/')) { attachFile(it.getAsFile()); e.preventDefault(); break; }
   }
 });
-document.getElementById('clearBtn').onclick = () => { history = []; chatEl.innerHTML = ''; };
+document.getElementById('clearBtn').onclick = () => { history = []; chatEl.innerHTML = ''; autoScroll = true; updateJumpButton(); };
 
 async function send() {
   if (abortCtrl) { abortCtrl.abort(); abortCtrl = null; sendBtn.textContent = 'Send'; return; }
@@ -239,18 +348,49 @@ async function send() {
   botDiv.className = 'msg assistant';
   const thinkBox = document.createElement('details');
   thinkBox.className = 'think'; thinkBox.style.display = 'none';
-  thinkBox.innerHTML = '<summary>Thinking…</summary><div class="think-body"></div>';
+  thinkBox.innerHTML = '<summary><span class="think-spinner" aria-hidden="true"></span><span class="think-label">Thinking…</span><span class="think-timer"></span></summary><div class="think-body"></div>';
+  const thinkLabel = thinkBox.querySelector('.think-label');
+  const thinkTimer = thinkBox.querySelector('.think-timer');
+  const thinkBody = thinkBox.querySelector('.think-body');
+  const typingEl = document.createElement('div');
+  typingEl.className = 'typing-indicator';
+  typingEl.innerHTML = '<span class="typing-dots" aria-hidden="true"><span></span><span></span><span></span></span><span class="typing-text">Processing prompt…</span>';
+  const typingText = typingEl.querySelector('.typing-text');
   const bodyEl = document.createElement('div');
   const metaEl = document.createElement('div');
   metaEl.className = 'meta';
-  botDiv.append(thinkBox, bodyEl, metaEl);
+  botDiv.append(thinkBox, typingEl, bodyEl, metaEl);
   chatEl.appendChild(botDiv);
-  chatEl.scrollTop = chatEl.scrollHeight;
+  autoScroll = true;
+  scrollToBottomIfFollowing();
 
   abortCtrl = new AbortController();
   sendBtn.textContent = 'Stop';
   let fullContent = '', fullThink = '', timings = null;
+  let thinkStartMs = null, thinkDone = false;
   const t0 = performance.now();
+  const statusInterval = setInterval(() => {
+    const elapsed = ((performance.now() - t0) / 1000).toFixed(1);
+    if (typingEl.style.display !== 'none') {
+      typingText.textContent = `${thinkEl.checked ? 'Thinking…' : 'Generating…'} (${elapsed}s)`;
+    }
+    if (thinkStartMs !== null && !thinkDone) {
+      const tSec = ((performance.now() - thinkStartMs) / 1000).toFixed(1);
+      thinkTimer.textContent = `${tSec}s`;
+    }
+  }, 100);
+
+  function finishThinking(stoppedEarly = false) {
+    if (thinkDone) return;
+    thinkDone = true;
+    thinkBox.classList.remove('active');
+    if (fullThink) {
+      const tSec = thinkStartMs !== null ? ((performance.now() - thinkStartMs) / 1000).toFixed(1) : '0.0';
+      thinkLabel.textContent = stoppedEarly ? 'Thinking (stopped)' : `Thought for ${tSec}s`;
+      thinkTimer.textContent = '';
+    }
+  }
+
   try {
     const resp = await fetch('/api/v1/chat/completions', {
       method: 'POST',
@@ -287,19 +427,27 @@ async function send() {
           if (ev.timings) timings = ev.timings;
           const delta = ev.choices?.[0]?.delta || {};
           if (delta.reasoning_content) {
+            if (thinkStartMs === null) {
+              thinkStartMs = performance.now();
+              thinkBox.style.display = 'block';
+              thinkBox.classList.add('active');
+              typingEl.style.display = 'none';
+            }
             fullThink += delta.reasoning_content;
-            thinkBox.style.display = 'block';
-            thinkBox.querySelector('.think-body').textContent = fullThink;
+            thinkBody.textContent = fullThink;
           }
           if (delta.content) {
-            if (fullThink && !fullContent) thinkBox.querySelector('summary').textContent = 'Thinking (done)';
+            typingEl.style.display = 'none';
+            if (fullThink && !thinkDone) finishThinking(false);
             fullContent += delta.content;
             bodyEl.innerHTML = renderMarkdownLite(fullContent);
           }
-          chatEl.scrollTop = chatEl.scrollHeight;
+          scrollToBottomIfFollowing();
         } catch {}
       }
     }
+    typingEl.style.display = 'none';
+    if (fullThink && !thinkDone) finishThinking(false);
     history.push({role:'assistant', content: fullContent});
     const dt = ((performance.now() - t0)/1000).toFixed(2);
     if (timings) {
@@ -311,11 +459,16 @@ async function send() {
       metaEl.textContent = `Done in ${dt}s`;
     }
   } catch (err) {
+    typingEl.style.display = 'none';
+    if (fullThink && !thinkDone) finishThinking(err.name === 'AbortError');
     if (err.name !== 'AbortError') {
       history.pop();
       bodyEl.textContent += `\n[Error: ${err.message}]`;
     }
   } finally {
+    clearInterval(statusInterval);
+    typingEl.style.display = 'none';
+    if (fullThink && !thinkDone) finishThinking(false);
     abortCtrl = null;
     sendBtn.textContent = 'Send';
     pollTelemetry();

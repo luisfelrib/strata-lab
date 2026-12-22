@@ -123,6 +123,9 @@ class TestStrataLauncher(unittest.TestCase):
         self.assertIn("/api/telemetry", web_chat.HTML_PAGE)
         self.assertIn("reasoning_content", web_chat.HTML_PAGE)
         self.assertIn("image_url", web_chat.HTML_PAGE)
+        self.assertIn("think-spinner", web_chat.HTML_PAGE)
+        self.assertIn("scrollToBottomIfFollowing", web_chat.HTML_PAGE)
+        self.assertIn("jumpBottomBtn", web_chat.HTML_PAGE)
 
     def test_git_guard_blocks_strata_artifacts(self) -> None:
         self.assertTrue(git_guard.check_path("bundles/Qwen4-35B-A3B-UD-Q3_K_XL/trunk40.gguf"))
