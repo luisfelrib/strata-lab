@@ -1,0 +1,116 @@
+# strata-lab
+
+**Run `Qwen4-35B-A3B` (+ `20.5B Engram`, 56B total) at up to `176.6 tok/s` coding decode, `2,318 tok/s` prefill, and `328,716` real filled tokens inside `500K` context — with Vision ON — on a single 12 GB NVIDIA RTX GPU (`SM >= 8.0`) + 32 GB RAM + NVMe.**
+
+Built as a pure-stdlib safety, UX, and benchmarking wrapper around **JetBrains' open-source [Strata](https://github.com/JetBrains-Hardware/Strata) engine** (`junie-0385cd90c`, CUDA 13.5 prebuilt binaries with minor-version compatibility on CUDA 13.0+ drivers), pairing **Slim DFlash2** (`213 MiB`, 0 MiB extra LM head), **1-layer-early sparse KV prefetch**, and a **1 GiB background shadow buffer** with Linux kernel OOM guardrails (`systemd-run` cgroup v2 `MemorySwapMax=0` + `choom`), a zero-dependency **Dark-Glass Web Chat UI**, a streaming **Terminal TUI**, **OpenCode v2** config, and an execution-verified coding & filled-context suite.
+
+---
+
+## Quick Start
+
+```bash
+git clone https://github.com/luisfelrib/strata-lab.git
+cd strata-lab
+make install-hooks   # activate deterministic Git privacy & syntax guard
+make setup           # downloads & SHA-256 verifies Strata CUDA 13.5, packs DFlash2 (213 MiB), prepares Qwen4 bundle
+make web             # starts guarded Strata API (:19238) + Dark-Glass Web Chat UI (:19239)
+```
+
+Prefer the terminal or coding agents?
+- **`make chat`** — zero-dependency streaming Terminal Chat TUI (starts/stops Strata automatically).
+- **`make server`** — guarded OpenAI & Anthropic-compatible API on `http://127.0.0.1:19238/v1` (`~304K` default, `make server-500k` for `512,000` context).
+- **Already downloaded Qwen4 GGUFs (e.g. in `qwen4-turing-lab`)?** Reuse them with zero duplicate download (`--link-ple` hardlinks the identical 10.73 GiB Engram shard for 0 extra disk bytes!):
+  ```bash
+  make setup MODEL=/path/to/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
+  ```
+
+**Prerequisites:** Ubuntu/Debian x64 Linux with an NVIDIA **Ampere / Ada / Blackwell (`SM >= 8.0`)** GPU (`12–32 GB` VRAM), NVIDIA driver supporting CUDA 13.0+ (`580+`), `32 GB` RAM recommended (24 GB+ minimum), NVMe SSD, and Python 3 (stdlib only — zero `pip` installs, zero compilation required!).
+
+---
+
+## Verified RTX 3060 12 GB Highlights (Strata vs. `llama.cpp`)
+
+All numbers measured on the **same consumer desktop**: **NVIDIA RTX 3060 12 GB (`SM 8.6`, PCIe 4.0 x16) + Ryzen 5 5600X + 32 GB DDR4 + NVMe** (`--vram-reserve-mib 1024`, keeping `>= 1.0 GiB` VRAM free and `0` swap). Full tables & methodology: **[docs/BENCHMARKS_RTX3060.md](docs/BENCHMARKS_RTX3060.md)**.
+
+| Benchmark (`RTX 3060 12 GB`, 32 GB DDR4) | `llama.cpp` mainline<br/>(`qwen4-turing-lab`, `UD-IQ4_XS`) | **Strata `UD-IQ4_XS`**<br/>(`strata-lab` + DFlash2) | **Strata `UD-Q3_K_XL`**<br/>(`strata-lab` + DFlash2) | Speedup vs. `llama.cpp` |
+| :--- | :---: | :---: | :---: | :---: |
+| **Warm 5-workload avg** (`128K/256K` vs `304K`) | `75.7–77.5 tok/s` | `112.02 tok/s` (`20.49G` RAM) | **`116.60 tok/s`** (**`19.43G` RAM**) | **`1.50–1.54×`** |
+| **8-task Isolated Python Coding** (`Vision ON`) | `95.67 tok/s` (`5/8`) | **`159.91 tok/s`** (`5/8`, peak `176.6`) | `151.42 tok/s` (`5/8`, peak `167.5`) | **`1.67×`** |
+| **Cold Prefill (`32K → 263K` filled)** | `668–875 tok/s` *(to 197K)* | **`1,814–2,318 tok/s`** | `1,779–2,262 tok/s` | **`2.65–2.90×`** |
+| **Filled Code Decode (`4K → 263K`, `Vision ON`)** | `58.7–72.8 tok/s` *(to 197K)* | **`127.8–171.0 tok/s`** (`6/6 PASS`) | `121.9–161.6 tok/s` (`6/6 PASS`) | **`2.2–2.4×`** |
+| **Filled Prose Decode (`263K` real filled)** | `56.6 tok/s` *(at 197K)* | **`108.3 tok/s`** (`96.4%` cache hit) | `107.8 tok/s` (`96.6%` cache hit) | **`~1.9×`** |
+| **`328,716` Real Filled Tokens (`500K`, `Vision ON`)** | `594` PP / `46.7` Prose / `49.8` Code | — | **`1,664` PP / `87.2` Prose / `101.0` Code**<br/>*(PASS · OK · 95.2% hit · 23.07G RAM)* | **`2.80×` PP · `2.03×` Code** |
+| **Desktop VRAM Free / Cold Boot** | `~1.25–1.35 GiB` / `~5–8s` | `1.02 GiB` / `~37s` | `1.02 GiB` / `~35–37s` | — |
+
+### `UD-Q3_K_XL` vs. `UD-IQ4_XS` — Which Quant Should You Pick?
+- **Both tie 100% on verified quality:** `5/8 (62.5%)` isolated Python coding suite, `6/6` filled-context executable code + factual recall through `263K` (plus `328.7K` real filled inside `500K`), clean OpenCode `tool_calls`, and Vision ON.
+- **Pick `UD-Q3_K_XL` (default)** if you want **lowest RAM (`-1.05 GiB`, under `20 GiB` at `304K` and `21.7–23.1 GiB` at `500K`)**, higher expert cache hit rate (`+1.0–2.3 pp`), and the highest warm short-prompt average (`116.6 tok/s`).
+- **Keep `UD-IQ4_XS`** if you already downloaded it for `qwen4-turing-lab`: zero extra download, identical quality, and actually **`+5.6%` faster on long coding bursts** (`159.9 tok/s` avg, `176.6` peak) and `4K→263K` filled decode (`127.8–171.0 tok/s`).
+
+---
+
+## `strata-lab` vs. `qwen4-turing-lab` — Which Repo Should I Use?
+
+`strata-lab` is the high-throughput companion to **[qwen4-turing-lab](https://github.com/luisfelrib/qwen4-turing-lab)** (not a replacement). Each excels at a distinct workload:
+
+| Capability | **`strata-lab`** *(this repo — JetBrains Strata)* | **[`qwen4-turing-lab`](https://github.com/luisfelrib/qwen4-turing-lab)** *(`llama.cpp` / `ik_llama.cpp`)* |
+| :--- | :--- | :--- |
+| **Target Hardware** | NVIDIA Ampere / Ada / Blackwell (`SM >= 8.0`, `12–32 GB` VRAM, Linux x64) | 6 GB GTX Turing (`SM 7.5`), 12–24 GB RTX (`SM >= 8.0`), macOS Apple Silicon |
+| **Qwen4 Speed on 12 GB RTX** | **`116–177 tok/s`** decode · **`1,664–2,318 tok/s`** prefill | `62–101 tok/s` decode · `594–1,572 tok/s` prefill |
+| **500K + Vision + Speculative** | **`87–101 tok/s`** at `328.7K` filled (Vision ON, DFlash2 ON) | `47–50 tok/s` at `328.7K` filled (`--kv-offload-dir` + MTP `u=32`) |
+| **RAM Footprint (`32 GB` host)** | `19.4–23.1 GiB` pinned (`~35–37s` cold boot) | `~10–18 GiB` lazy mmap (`~5–8s` cold boot) |
+| **Generic GGUF Models (9B, etc.)** | Qwen4 & Inkling specialized | **Universal** (any GGUF, auto generic mode) |
+| **Cybersec LoRA Hot-Toggle / GNOME Tray** | Headless API + Web UI + TUI | Native **GNOME Glass Control Center** + `<100 ms` Cybersec LoRA toggle |
+
+---
+
+## Architecture, Guardrails & Local Interfaces
+
+### 1. Kernel Guardrails (`scripts/run_strata_safe.py`)
+Every launch runs through `scripts/run_strata_safe.py` with four safety layers:
+1. **Linux cgroup v2 + OOM isolation:** wraps `run-strata.sh` with `systemd-run --user --scope -p MemoryHigh=<total-6G> -p MemoryMax=<total-4G> -p MemorySwapMax=0` and `choom -n +900` so the desktop/terminal never stalls or dies.
+2. **Live VRAM pre-flight & display reserve:** checks `nvidia-smi` free VRAM before starting (blocks if `< 7.5 GiB` free unless `--allow-unsafe`) and defaults to `--vram-reserve-mib 1024` (`>= 1.0 GiB` always kept free for GNOME/Wayland/browser).
+3. **Architecture & RAM sanity checks:** detects GPU compute capability (`SM < 8.0` points cleanly to `qwen4-turing-lab`) and warns on `< 24 GB` RAM hosts.
+4. **Zero-duplication Engram hardlinking:** `setup_strata.py` hardlinks the identical `10.73 GiB` Engram shard (`SHA-256 419b93856e79a6f23381...`) across quants and into bundles via `--link-ple`.
+
+Deep dive into Strata's shadow pool, early sparse KV prefetch, and Slim DFlash2 mechanics: **[docs/ARCHITECTURE_AND_GUARDRAILS.md](docs/ARCHITECTURE_AND_GUARDRAILS.md)**.
+
+### 2. Zero-Dependency Dark-Glass Web Chat UI (`make web`) & Terminal TUI (`make chat`)
+Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server (no built-in browser UI at `/`), `strata-lab` ships two pure-stdlib interfaces:
+- **`scripts/web_chat.py` (`make web`, `http://127.0.0.1:19239`):** zero-dependency dark-glass browser chat & unbuffered SSE streaming proxy (`read1`) with collapsible `reasoning_content` (Thinking) drawer, Thinking ON/OFF & Temperature selector (`0.0 Code / 0.6 Balanced / 0.8 Chat`), Ctrl+V / file-picker image attachment for Qwen4 Vision, and live VRAM / RAM / GPU temp / prefill & decode `tok/s` telemetry.
+- **`scripts/chat_tui.py` (`make chat`):** streaming terminal chat TUI with tinted thinking output and `/think`, `/temp`, `/status`, `/clear` commands.
+
+### 3. OpenCode v2 / Coding Agents (`make server`)
+`make server` exposes `http://127.0.0.1:19238/v1` (OpenAI `/v1/chat/completions` + Anthropic `/v1/messages`, verified structured `tool_calls`, Vision, and `reasoning_content`). Copy [opencode.example.json](opencode.example.json) to `~/.config/opencode/opencode.json` (set model ID to `qwen4-35b-a3b-ud-q3_k_xl` or `qwen4-35b-a3b-ud-iq4_xs` matching your active bundle).
+
+---
+
+## Key Make Commands
+
+| Command | Purpose |
+| :--- | :--- |
+| `make setup` / `make setup-engine` | Download Strata CUDA 13.5 (SHA-256 verified), pack DFlash2, & prepare Qwen4 bundle (`QUANT=UD-Q3_K_XL` or `MODEL=/path/to/shard1.gguf`) |
+| `make doctor` / `make dry` | Inspect GPU SM/VRAM, RAM, binaries, and bundles · preview exact resolved command & guardrails without launching |
+| `make server` / `make server-256k` / `make server-500k` | Launch guarded Strata OpenAI API (`304K` default / `256K` / `512,000`; overrides: `QUANT=`, `CTX=`, `VISION=on\|off`, `DRAFT_VOCAB=en\|latin\|off`) |
+| `make web` / `make chat` | Launch Dark-Glass Web Chat UI (`:19239`) · launch streaming Terminal Chat TUI (both auto-start Strata if offline) |
+| `make bench` / `make bench-full` | Run 5-workload warm matrix (`304K` & `500K`) · run tool-call + Vision + 8-task coding + `4K→263K` curve |
+| `make quality-code` / `make context-curve` | Run 8 isolated Python unit-test tasks · run filled-context degradation curve (`4K → 263K+`) against a live server |
+| `make test` / `make install-hooks` / `make privacy-check` | Run stdlib unit tests + `py_compile` · activate Git privacy hooks · audit HEAD with `scripts/git_guard.py` |
+
+---
+
+## Documentation Map
+
+| Document | What You'll Find |
+| :--- | :--- |
+| **[docs/BENCHMARKS_RTX3060.md](docs/BENCHMARKS_RTX3060.md)** | Complete RTX 3060 12 GB empirical matrices (`UD-Q3_K_XL` vs `UD-IQ4_XS` vs `llama.cpp`), `4K→263K` & `328.7K` (`500K`) filled curves, `--draft-vocab en` vs `latin`, and honest trade-offs |
+| **[docs/ARCHITECTURE_AND_GUARDRAILS.md](docs/ARCHITECTURE_AND_GUARDRAILS.md)** | How Strata's shadow pool, early KV prefetch, Slim DFlash2, and direct NVMe PLE work alongside `strata-lab`'s cgroup/VRAM guardrails and hardlinked storage |
+| **[opencode.example.json](opencode.example.json)** | Ready-to-use OpenCode v2 provider config (`reasoning_content`, Vision, `tools`, `off`/`low`/`high` thinking variants, zero-cloud policy) |
+| **[AGENTS.md](AGENTS.md)** | Repository constraints, zero-dependency rules, privacy gates, and required verification checks |
+
+---
+
+## Credits & License
+
+- Built on **[JetBrains-Hardware/Strata](https://github.com/JetBrains-Hardware/Strata)** (upstream Strata by Niko1221), **[incoai/Qwen4-35B-A3B-DFlash2](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2)**, and **[Unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)** GGUF quantizations.
+- Repository wrappers, guardrails, Web UI, TUI, and benchmark harness are licensed under **MIT** ([LICENSE](LICENSE)).

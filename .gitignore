@@ -1,0 +1,22 @@
+# Local engine binaries, CUDA runtime, source checkouts
+engine/
+third_party/
+.venv/
+
+# Local model weights, converted Strata bundles, DFlash2 packs
+models/
+bundles/
+*.gguf
+*.pack
+*.safetensors
+*.bin
+*.tar.gz
+*.zip
+
+# Local experiment outputs, logs, profiles, private denylist
+results/
+*.log
+.private-denylist
+.env
+__pycache__/
+*.pyc

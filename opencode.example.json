@@ -1,0 +1,48 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "providers": {
+    "strata-local": {
+      "type": "openai-compatible",
+      "name": "Qwen4-35B Local (Strata + DFlash2)",
+      "settings": {
+        "baseURL": "http://127.0.0.1:19238/v1",
+        "apiKey": "strata-local"
+      },
+      "models": {
+        "qwen4-35b-a3b-ud-q3_k_xl": {
+          "name": "Qwen4-35B-A3B (Strata 12GB)",
+          "limit": {
+            "context": 311296,
+            "output": 32768
+          },
+          "capabilities": {
+            "tools": true,
+            "reasoning": true,
+            "input": ["text", "image"]
+          },
+          "options": {
+            "reasoningField": "reasoning_content"
+          },
+          "variants": {
+            "off": {
+              "chat_template_kwargs": { "enable_thinking": false }
+            },
+            "low": {
+              "chat_template_kwargs": { "enable_thinking": true },
+              "reasoning_effort": "low"
+            },
+            "high": {
+              "chat_template_kwargs": { "enable_thinking": true },
+              "reasoning_effort": "high"
+            }
+          }
+        }
+      }
+    }
+  },
+  "model": "strata-local/qwen4-35b-a3b-ud-q3_k_xl",
+  "policies": {
+    "disableCloudFallback": true,
+    "allowExternalTelemetry": false
+  }
+}
