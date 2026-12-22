@@ -1,0 +1,61 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 200" width="900" height="200" role="img" aria-label="strata-lab banner">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#070d1b"/>
+      <stop offset="55%" stop-color="#0d1933"/>
+      <stop offset="100%" stop-color="#0b1f2e"/>
+    </linearGradient>
+    <radialGradient id="glowL" cx="16%" cy="32%" r="55%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.30"/>
+      <stop offset="100%" stop-color="#3b82f6" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="glowR" cx="84%" cy="72%" r="50%">
+      <stop offset="0%" stop-color="#10b981" stop-opacity="0.24"/>
+      <stop offset="100%" stop-color="#10b981" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="accent" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#60a5fa"/>
+      <stop offset="50%" stop-color="#22d3ee"/>
+      <stop offset="100%" stop-color="#34d399"/>
+    </linearGradient>
+    <linearGradient id="borderGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#3b82f6" stop-opacity="0.72"/>
+      <stop offset="50%" stop-color="#22d3ee" stop-opacity="0.50"/>
+      <stop offset="100%" stop-color="#34d399" stop-opacity="0.72"/>
+    </linearGradient>
+  </defs>
+
+  <rect x="2" y="2" width="896" height="196" rx="20" fill="url(#bg)" stroke="url(#borderGrad)" stroke-width="1.5"/>
+  <rect x="2" y="2" width="896" height="196" rx="20" fill="url(#glowL)"/>
+  <rect x="2" y="2" width="896" height="196" rx="20" fill="url(#glowR)"/>
+
+  <!-- Layered Strata motif on right -->
+  <g fill="none" stroke="url(#accent)" stroke-width="2" stroke-opacity="0.30">
+    <path d="M740 58 L848 58"/><path d="M756 76 L848 76"/><path d="M772 94 L848 94"/><path d="M788 112 L848 112"/>
+  </g>
+
+  <!-- Emblem: Stacked Strata layers + lightning spark -->
+  <rect x="44" y="52" width="96" height="96" rx="24" fill="#0f1d38" stroke="url(#accent)" stroke-width="2"/>
+  <polygon points="92,70 120,84 92,98 64,84" fill="url(#accent)" fill-opacity="0.95"/>
+  <polygon points="92,92 120,106 92,120 64,106" fill="#38bdf8" fill-opacity="0.55"/>
+  <polygon points="92,107 120,121 92,135 64,121" fill="#34d399" fill-opacity="0.38"/>
+
+  <!-- Title & Subtitle -->
+  <text x="166" y="94" fill="#f8fafc" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8">strata-lab</text>
+  <text x="168" y="126" fill="#cbd5e1" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Ubuntu, sans-serif" font-size="16.5" font-weight="500">High-Throughput Consumer RTX Lab · JetBrains Strata + Slim DFlash2</text>
+
+  <!-- Feature Pills -->
+  <g font-family="ui-monospace, SFMono-Regular, Menlo, 'Ubuntu Mono', monospace" font-size="12" font-weight="700">
+    <rect x="168" y="144" width="166" height="26" rx="13" fill="#3b82f6" fill-opacity="0.18" stroke="#60a5fa" stroke-opacity="0.50"/>
+    <text x="251" y="161" fill="#bfdbfe" text-anchor="middle">176.6 t/s · RTX 12 GB</text>
+
+    <rect x="344" y="144" width="154" height="26" rx="13" fill="#22d3ee" fill-opacity="0.14" stroke="#22d3ee" stroke-opacity="0.48"/>
+    <text x="421" y="161" fill="#a5f3fc" text-anchor="middle">2,318 t/s Prefill</text>
+
+    <rect x="508" y="144" width="154" height="26" rx="13" fill="#10b981" fill-opacity="0.15" stroke="#34d399" stroke-opacity="0.48"/>
+    <text x="585" y="161" fill="#a7f3d0" text-anchor="middle">500K + Vision ON</text>
+
+    <rect x="672" y="144" width="126" height="26" rx="13" fill="#a78bfa" fill-opacity="0.15" stroke="#a78bfa" stroke-opacity="0.45"/>
+    <text x="735" y="161" fill="#ddd6fe" text-anchor="middle">Zero Compile</text>
+  </g>
+</svg>

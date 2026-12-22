@@ -1,8 +1,31 @@
-# strata-lab
+<div align="center">
 
-**Run `Qwen4-35B-A3B` (+ `20.5B Engram`, 56B total) at up to `176.6 tok/s` coding decode, `2,318 tok/s` prefill, and `328,716` real filled tokens inside `500K` context — with Vision ON — on a single 12 GB NVIDIA RTX GPU (`SM >= 8.0`) + 32 GB RAM + NVMe.**
+<img src="docs/assets/banner.svg" alt="strata-lab — High-Throughput Consumer RTX Lab" width="880" />
 
-Built as a pure-stdlib safety, UX, and benchmarking wrapper around **JetBrains' open-source [Strata](https://github.com/JetBrains-Hardware/Strata) engine** (`junie-0385cd90c`, CUDA 13.5 prebuilt binaries with minor-version compatibility on CUDA 13.0+ drivers), pairing **Slim DFlash2** (`213 MiB`, 0 MiB extra LM head), **1-layer-early sparse KV prefetch**, and a **1 GiB background shadow buffer** with Linux kernel OOM guardrails (`systemd-run` cgroup v2 `MemorySwapMax=0` + `choom`), a zero-dependency **Dark-Glass Web Chat UI**, a streaming **Terminal TUI**, **OpenCode v2** config, and an execution-verified coding & filled-context suite.
+<br/><br/>
+
+[![License: MIT](https://img.shields.io/badge/License-MIT-34d399?style=for-the-badge)](LICENSE)
+[![Python 3 Stdlib](https://img.shields.io/badge/Python_3-Zero_Pip_Deps-38bdf8?style=for-the-badge&logo=python&logoColor=white)](scripts/run_strata_safe.py)
+[![Engine](https://img.shields.io/badge/Engine-JetBrains_Strata_%2B_DFlash2-3b82f6?style=for-the-badge)](docs/ARCHITECTURE_AND_GUARDRAILS.md)
+[![RTX 3060 12 GB](https://img.shields.io/badge/RTX_3060_12GB-176.6_tok%2Fs-10b981?style=for-the-badge)](docs/BENCHMARKS_RTX3060.md)
+
+<p>
+  <strong>Run <code>Qwen4-35B-A3B</code> (+ <code>20.5B Engram</code>, 56B total) at up to <code>176.6 tok/s</code> coding decode, <code>2,318 tok/s</code> prefill, and <code>328,716</code> real filled tokens inside <code>500K</code> context — with Vision ON — on a single 12 GB NVIDIA RTX GPU (<code>SM &gt;= 8.0</code>) + 32 GB RAM + NVMe.</strong>
+</p>
+
+<p>
+  <a href="#quick-start">Quick Start</a> ·
+  <a href="#verified-rtx-3060-12-gb-highlights-strata-vs-llamacpp">Benchmarks</a> ·
+  <a href="#strata-lab-vs-qwen4-turing-lab--which-repo-should-i-use">Family &amp; Comparison</a> ·
+  <a href="#architecture-guardrails--local-interfaces">Web UI &amp; Guardrails</a> ·
+  <a href="#documentation-map">Docs</a>
+</p>
+
+</div>
+
+Built as a pure-stdlib safety, UX, and benchmarking wrapper around **JetBrains' open-source [Strata](https://github.com/JetBrains-Hardware/Strata) engine** (`junie-0385cd90c`, CUDA 13.5 prebuilt binaries with minor-version compatibility on CUDA 13.0+ drivers), pairing **Slim DFlash2** (`213 MiB`, 0 MiB extra LM head), **1-layer-early sparse KV prefetch**, and a **1 GiB background shadow buffer** with Linux kernel OOM guardrails (`systemd-run` cgroup v2 `MemorySwapMax=0` + `choom`), a zero-dependency **Dark-Glass Web Chat UI**, a streaming **Terminal TUI**, **OpenCode v2** config, and an execution-verified coding &amp; filled-context suite.
+
+> **Part of the Local LLM Home Lab Family** — shares `~/.local/share/llm-models` (zero weight duplication) with **[`qwen4-turing-lab`](https://github.com/luisfelrib/qwen4-turing-lab)** (`llama.cpp` / `ik_llama.cpp` universal GGUF + 6 GB Turing + Cybersec LoRA) and plugs in 1 click into **[`local-llm-dock`](https://github.com/luisfelrib/local-llm-dock)** (multi-engine GNOME Glass Tray) via `dock-profile.json`.
 
 ---
 
