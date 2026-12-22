@@ -1,0 +1,75 @@
+{
+  "schema_version": 1,
+  "id": "strata-qwen4",
+  "name": "Qwen4 · Strata",
+  "subtitle": "JetBrains Strata + Slim DFlash2 (Fast RTX)",
+  "repo_url": "https://github.com/luisfelrib/strata-lab",
+  "accent": "#6aa6ff",
+  "host": "127.0.0.1",
+  "port": 19238,
+  "health_url": "http://127.0.0.1:{port}/v1/models",
+  "models_url": "http://127.0.0.1:{port}/v1/models",
+  "api_base_url": "http://127.0.0.1:{port}/v1",
+  "web_url": "http://127.0.0.1:19239",
+  "web_companion_cmd": [
+    "python3",
+    "scripts/web_chat.py",
+    "--api-port",
+    "{port}",
+    "--web-port",
+    "19239"
+  ],
+  "start_cmd": [
+    "python3",
+    "scripts/run_strata_safe.py",
+    "--port",
+    "{port}",
+    "--strict-port",
+    "--ctx",
+    "{ctx}",
+    "--vision",
+    "{vision}"
+  ],
+  "default_ctx": 311296,
+  "presets": [
+    {
+      "id": "256k",
+      "label": "256K",
+      "ctx": 262144,
+      "speed_hint": "~116-160 t/s",
+      "note": "INT8 KV + DFlash2"
+    },
+    {
+      "id": "304k",
+      "label": "304K",
+      "ctx": 311296,
+      "speed_hint": "~116-160 t/s",
+      "note": "12 GB Preset · <20G RAM"
+    },
+    {
+      "id": "500k",
+      "label": "500K",
+      "ctx": 512000,
+      "speed_hint": "~87-111 t/s",
+      "note": "328K Filled + Vision"
+    }
+  ],
+  "toggles": [
+    {
+      "key": "vision",
+      "label": "Vision (Images)",
+      "description": "Native Qwen4 mmproj-BF16.gguf (ON with DFlash2)",
+      "default": true,
+      "on_value": "on",
+      "off_value": "off",
+      "sync_opencode_vision": true
+    }
+  ],
+  "opencode": {
+    "enabled": true,
+    "provider_key": "local-llm",
+    "model_id": "auto",
+    "fallback_model_id": "qwen4-35b-a3b-ud-q3_k_xl",
+    "output_limit": 32768
+  }
+}

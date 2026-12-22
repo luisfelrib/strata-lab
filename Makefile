@@ -1,6 +1,7 @@
 PYTHON ?= python3
 QUANT ?=
 MODEL ?=
+MODELS_DIR ?=
 CTX ?= 0
 PRESET ?= auto
 VISION ?= on
@@ -40,7 +41,7 @@ help:
 	@echo ""
 
 setup:
-	@$(PYTHON) scripts/setup_strata.py $(if $(QUANT),--quant "$(QUANT)",) $(if $(MODEL),--source-gguf "$(MODEL)",)
+	@$(PYTHON) scripts/setup_strata.py $(if $(QUANT),--quant "$(QUANT)",) $(if $(MODEL),--source-gguf "$(MODEL)",) $(if $(MODELS_DIR),--models-dir "$(MODELS_DIR)",)
 
 setup-engine:
 	@$(PYTHON) scripts/setup_strata.py --engine-only

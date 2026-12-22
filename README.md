@@ -19,10 +19,8 @@ make web             # starts guarded Strata API (:19238) + Dark-Glass Web Chat 
 Prefer the terminal or coding agents?
 - **`make chat`** — zero-dependency streaming Terminal Chat TUI (starts/stops Strata automatically).
 - **`make server`** — guarded OpenAI & Anthropic-compatible API on `http://127.0.0.1:19238/v1` (`~304K` default, `make server-500k` for `512,000` context).
-- **Already downloaded Qwen4 GGUFs (e.g. in `qwen4-turing-lab`)?** Reuse them with zero duplicate download (`--link-ple` hardlinks the identical 10.73 GiB Engram shard for 0 extra disk bytes!):
-  ```bash
-  make setup MODEL=/path/to/Qwen4-35B-A3B-UD-IQ4_XS-00001-of-00002.gguf
-  ```
+- **Shared model storage (`~/.local/share/llm-models`):** `make setup` prompts to store weights in the XDG shared folder (`~/.config/local-llm-lab/storage.json`, zero duplication with `qwen4-turing-lab`), hardlinking the identical `10.73 GiB` Engram shard (`--link-ple`) and sharing `mmproj-BF16.gguf`.
+- **Multi-engine desktop tray (`local-llm-dock`):** plug `strata-lab` and `qwen4-turing-lab` into a single configurable Ubuntu/GNOME Glass Control Center via `dock-profile.json` (`make import-lab LAB=../strata-lab` in **[local-llm-dock](https://github.com/luisfelrib/local-llm-dock)**).
 
 **Prerequisites:** Ubuntu/Debian x64 Linux with an NVIDIA **Ampere / Ada / Blackwell (`SM >= 8.0`)** GPU (`12–32 GB` VRAM), NVIDIA driver supporting CUDA 13.0+ (`580+`), `32 GB` RAM recommended (24 GB+ minimum), NVMe SSD, and Python 3 (stdlib only — zero `pip` installs, zero compilation required!).
 

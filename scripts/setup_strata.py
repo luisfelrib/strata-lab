@@ -26,6 +26,7 @@ REPO_ROOT = SCRIPT_DIR.parent
 if str(SCRIPT_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPT_DIR))
 
+import model_storage as ms  # noqa: E402
 from run_strata_safe import (  # noqa: E402
     DEFAULT_BUNDLES_DIR,
     DEFAULT_DFLASH2_PACK,
@@ -112,6 +113,66 @@ def install_dflash2(engine_dir: Path, pack_path: Path) -> None:
     print(f"[OK] Packed Slim DFlash2 -> {pack_path}")
 
 
+def choose_models_dir(explicit: str = "", non_interactive: bool = False) -> Path:
+    """Resolve shared (~/.local/share/llm-models) or local (./models) storage and sync repo links."""
+    repo_models = REPO_ROOT / "models"
+    if explicit.strip():
+        if explicit.strip().lower() == "local":
+            ms.save_storage_config(None)
+            repo_models.mkdir(parents=True, exist_ok=True)
+            return repo_models
+        chosen = Path(explicit.strip()).expanduser().resolve()
+        ms.save_storage_config(chosen)
+        ms.sync_repo_model_links(repo_models, chosen)
+        print(f"[OK] Shared models directory linked: {chosen}")
+        return chosen
+
+    cur_shared = ms.resolve_shared_models_dir()
+    default_shared = ms.get_default_shared_dir()
+
+    if non_interactive or not sys.stdin.isatty():
+        chosen = cur_shared or default_shared
+        ms.save_storage_config(chosen)
+        ms.sync_repo_model_links(repo_models, chosen)
+        return chosen
+
+    print("\n--- Model Weights Storage (Shared vs. Local) ---")
+    if cur_shared is not None:
+        print(f"  Detected existing shared models folder: {cur_shared}")
+        print(f"  [1] Reuse shared folder ({cur_shared})  [Recommended — Enter]")
+        print(f"  [2] Choose a different folder path")
+        print(f"  [3] Keep weights local inside this repo ({repo_models})")
+        ans = input("Choice [1]: ").strip() or "1"
+        if ans == "1":
+            chosen_shared: Optional[Path] = cur_shared
+        elif ans == "2":
+            raw = input(f"Enter shared models path [{default_shared}]: ").strip()
+            chosen_shared = Path(raw).expanduser().resolve() if raw else default_shared
+        else:
+            chosen_shared = None
+    else:
+        print("  Share GGUFs, Engram (10.73 GiB), and mmproj across sibling labs without duplicating files.")
+        print(f"  [1] Use XDG shared folder ({default_shared})  [Recommended — Enter]")
+        print(f"  [2] Use an existing custom folder (e.g. secondary NVMe)")
+        print(f"  [3] Keep weights local inside this repo ({repo_models})")
+        ans = input("Choice [1]: ").strip() or "1"
+        if ans == "1":
+            chosen_shared = default_shared
+        elif ans == "2":
+            raw = input(f"Enter shared models path [{default_shared}]: ").strip()
+            chosen_shared = Path(raw).expanduser().resolve() if raw else default_shared
+        else:
+            chosen_shared = None
+
+    ms.save_storage_config(chosen_shared)
+    if chosen_shared is not None:
+        migrated, linked = ms.sync_repo_model_links(repo_models, chosen_shared)
+        print(f"[OK] Shared models directory active: {chosen_shared} (migrated={len(migrated)}, linked={len(linked)})")
+        return chosen_shared
+    repo_models.mkdir(parents=True, exist_ok=True)
+    return repo_models
+
+
 def prepare_model_bundle(
     engine_dir: Path,
     quant: str,
@@ -119,8 +180,9 @@ def prepare_model_bundle(
     ple_gguf: str,
     mmproj_path: str,
     bundles_dir: Path,
+    models_dir: Optional[Path] = None,
 ) -> Path:
-    models_dir = REPO_ROOT / "models"
+    models_dir = models_dir or (REPO_ROOT / "models")
     if source_gguf:
         shard1 = Path(source_gguf).expanduser().resolve()
         if not shard1.is_file():
@@ -153,6 +215,11 @@ def prepare_model_bundle(
         print("[INFO] Downloading Qwen4 Vision projector mmproj-BF16.gguf (861 MiB)...")
         download_file(f"{UNSLOTH_BASE}/mmproj-BF16.gguf", mmproj)
 
+    if models_dir.resolve() != (REPO_ROOT / "models").resolve():
+        ms.sync_repo_model_links(REPO_ROOT / "models", models_dir)
+    else:
+        ms.hardlink_identical_engram(models_dir)
+
     out_bundle = bundles_dir / bundle_name
     if (out_bundle / "qwen4-bundle.json").is_file() and (out_bundle / "trunk40.gguf").is_file():
         print(f"[OK] Strata bundle already prepared: {out_bundle}")
@@ -181,6 +248,8 @@ def main() -> int:
     ap.add_argument("--source-gguf", default="", help="Use an existing local Qwen4 shard-1 GGUF instead of downloading")
     ap.add_argument("--ple-gguf", default="", help="Optional explicit shard-2 Engram GGUF path")
     ap.add_argument("--mmproj", default="", help="Optional explicit mmproj-BF16.gguf path")
+    ap.add_argument("--models-dir", default="", help="Shared models dir (default: ~/.local/share/llm-models, or 'local')")
+    ap.add_argument("--non-interactive", action="store_true", help="Skip interactive prompts and use defaults")
     ap.add_argument("--engine-only", action="store_true", help="Install only Strata binaries + DFlash2 pack")
     args = ap.parse_args()
 
@@ -191,6 +260,7 @@ def main() -> int:
     install_engine(DEFAULT_ENGINE_DIR)
     install_dflash2(DEFAULT_ENGINE_DIR, DEFAULT_DFLASH2_PACK)
     if not args.engine_only:
+        active_models_dir = choose_models_dir(args.models_dir, non_interactive=args.non_interactive)
         prepare_model_bundle(
             DEFAULT_ENGINE_DIR,
             quant=args.quant,
@@ -198,6 +268,7 @@ def main() -> int:
             ple_gguf=args.ple_gguf,
             mmproj_path=args.mmproj,
             bundles_dir=DEFAULT_BUNDLES_DIR,
+            models_dir=active_models_dir,
         )
     print("\n[DONE] Ready! Run `make server` (OpenAI API / OpenCode), `make web` (browser chat), or `make chat` (terminal TUI).")
     return 0

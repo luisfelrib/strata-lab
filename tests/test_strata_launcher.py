@@ -14,6 +14,7 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import git_guard  # noqa: E402
+import model_storage as ms  # noqa: E402
 import run_strata_safe as rs  # noqa: E402
 import web_chat  # noqa: E402
 
@@ -128,6 +129,23 @@ class TestStrataLauncher(unittest.TestCase):
         self.assertTrue(git_guard.check_path("engine/junie-cuda135/bin/strata-server"))
         self.assertTrue(git_guard.check_path("dflash2.pack"))
         self.assertEqual(git_guard.check_path("scripts/run_strata_safe.py"), [])
+
+    def test_shared_model_storage_migrates_and_links_without_touching_gitkeep(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            repo_models = root / "repo" / "models"
+            shared = root / "shared"
+            (repo_models / "mmproj").mkdir(parents=True)
+            (repo_models / ".gitkeep").write_text("", encoding="utf-8")
+            (repo_models / "mmproj" / "mmproj-BF16.gguf").write_bytes(b"test")
+            (shared / "UD-IQ4_XS").mkdir(parents=True)
+
+            migrated, linked = ms.sync_repo_model_links(repo_models, shared)
+            self.assertEqual(migrated, ["mmproj"])
+            self.assertEqual(linked, ["UD-IQ4_XS"])
+            self.assertTrue((repo_models / ".gitkeep").is_file())
+            self.assertTrue((repo_models / "mmproj").is_symlink())
+            self.assertTrue((shared / "mmproj" / "mmproj-BF16.gguf").is_file())
 
 
 if __name__ == "__main__":
