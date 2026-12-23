@@ -1,48 +1,185 @@
 {
   "$schema": "https://opencode.ai/config.json",
+  "share": "disabled",
+  "update": "disable",
+  "websearch": false,
+  "policies": [
+    {
+      "action": "provider.use",
+      "resource": "*",
+      "effect": "deny"
+    },
+    {
+      "action": "provider.use",
+      "resource": "local-llm",
+      "effect": "allow"
+    },
+    {
+      "action": "websearch.use",
+      "resource": "*",
+      "effect": "deny"
+    }
+  ],
+  "model": "local-llm/qwen4-35b-a3b-ud-q3_k_xl",
+  "agents": {
+    "plan": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "xhigh"
+      }
+    },
+    "build": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "high"
+      }
+    },
+    "explore": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "low"
+      }
+    },
+    "compaction": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "low"
+      }
+    },
+    "summary": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "low"
+      }
+    },
+    "title": {
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "off"
+      }
+    }
+  },
+  "commands": {
+    "big-picture": {
+      "description": "Create a modular Big Picture plan (architecture + sequential slices) without writing code",
+      "agent": "plan",
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "xhigh"
+      },
+      "template": "Create a Big Picture implementation plan for: $ARGUMENTS\n\nRules:\n1. First inspect relevant local files, check existing open plans in ~/.opencode/plan/ (ignoring done/), and fetch any referenced URLs BEFORE doing deep design (keep initial reasoning brief until all inputs are read).\n2. Do NOT draft full code implementations inside thinking or in the plan — specify architecture, file/module boundaries (<= 300 lines per module), shared contracts/interfaces, and data flow.\n3. Break the work into 3 to 8 sequential, self-contained Slices numbered 1..N (`- [ ] Slice 1: ...` through `- [ ] Slice N: ...`). For each slice list:\n   - Goal (1 sentence)\n   - Files to create/edit (1–3 focused files max)\n   - Acceptance & verification command (e.g. syntax check, tests, or Playwright screenshot + Vision check)\n4. Save the plan in ~/.opencode/plan/<project>-<slug>.md starting on line 1 with:\n   `<!-- plan-meta: workspace=<ABSOLUTE_CWD> | status=active | created=<YYYY-MM-DD> -->`\n   (If another `status=active` plan already exists for the same workspace, mention it in your summary and ask whether to pause the old one with `/plans focus`.)\n5. End your reply with:\n   - Plan file path\n   - Total slice count (e.g. `Total: N slices`) and the numbered `[ ]` checklist\n   - Next step: `Approve the plan, then run /slice 1 (or /slice next)`\n6. Stop after presenting the plan — do NOT implement code."
+    },
+    "slice": {
+      "description": "Execute ONE slice from the active plan (pass number, 'next', or '<n> <plan-slug>'), verify, and archive when complete",
+      "agent": "build",
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "high"
+      },
+      "template": "Execute ONLY ONE slice from the active plan: $ARGUMENTS (if blank or 'next', pick the FIRST unchecked `- [ ]` slice; if a plan name/slug is included, target that plan).\n\nRules:\n1. Find the active plan in ~/.opencode/plan/*.md (ignore `done/`) matching the current workspace with `status=active` (or matching an explicit plan name in $ARGUMENTS, or `PLAN.md` in workspace). If multiple `status=active` plans exist for this workspace and none was specified, STOP and list them asking the user to run `/plans focus <name>`.\n2. Read the active plan and ONLY the 1–3 files relevant to this slice.\n3. Do NOT draft full file implementations inside thinking/reasoning. Outline the sub-steps in <= 8 bullets, then write code directly in small modular tool calls (avoid giant monolithic writes that risk output truncation).\n4. Keep files modular (prefer splitting into focused modules <= 300 lines rather than growing one giant file).\n5. After implementing this slice, run its verification check (syntax check, unit/smoke test, and for UI changes capture a Playwright screenshot and inspect it directly with Vision via read).\n6. Mark the completed slice as `- [x]` in the plan file.\n7. If ALL slices are now checked (`X == N`), update `status=done` in the plan header and archive the plan file into `~/.opencode/plan/done/<YYYY-MM-DD>-<filename>`.\n8. End your reply with:\n   - `Plan: <filename>` | `Progress: X/N slices done` + compact updated checklist (`[x]` / `[ ]`)\n   - Files touched + verification result\n   - If slices remain: `Next: run /slice <X+1> (or /slice-fresh <X+1>)`\n   - If `X == N`: `ALL SLICES COMPLETE (N/N) — Plan archived to ~/.opencode/plan/done/...` + final run instructions.\n9. STOP after this single slice."
+    },
+    "slice-fresh": {
+      "description": "Execute ONE slice in an isolated subagent context, verify, and archive when complete",
+      "agent": "build",
+      "subagent": true,
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "high"
+      },
+      "template": "You are running in a fresh isolated context to execute ONLY ONE slice: $ARGUMENTS (if blank or 'next', pick the FIRST unchecked `- [ ]` slice; if a plan name/slug is included, target that plan).\n\nRules:\n1. Find the active plan in ~/.opencode/plan/*.md (ignore `done/`) matching the current workspace with `status=active` (or matching an explicit plan name in $ARGUMENTS, or `PLAN.md` in workspace). If multiple `status=active` plans exist for this workspace and none was specified, STOP and list them asking the user to run `/plans focus <name>`.\n2. Read the plan and ONLY the files needed for this slice.\n3. Never draft full files inside thinking/reasoning. Make small, clean, modular edits (<= 300 lines per module).\n4. Run the slice's verification command (including Playwright + Vision image inspection for UI changes) and fix any errors before finishing.\n5. Mark this slice `- [x]` in the plan file. If ALL slices are now checked (`X == N`), update `status=done` in the header and archive it into `~/.opencode/plan/done/<YYYY-MM-DD>-<filename>`.\n6. Return:\n   - `Plan: <filename>` | `Progress: X/N slices done` + compact updated checklist (`[x]` / `[ ]`)\n   - Files touched + verification result + any contract notes for the next slice\n   - Either `Next: run /slice-fresh <X+1>` or `ALL SLICES COMPLETE (N/N) — Plan archived`."
+    },
+    "plans": {
+      "description": "List open/archived plans, switch focused plan ('focus <name>'), pause ('pause <name>'), or archive ('done <name>')",
+      "agent": "build",
+      "model": {
+        "providerID": "local-llm",
+        "model": "qwen4-35b-a3b-ud-q3_k_xl",
+        "variant": "low"
+      },
+      "template": "Manage plans in ~/.opencode/plan/. Action requested: $ARGUMENTS\n\nBehavior (keep reasoning very short, do not touch source code):\n- If $ARGUMENTS is empty or `list`: list all `*.md` files in `~/.opencode/plan/` (excluding `done/`), showing for each: filename, workspace, status (`active`/`paused`), and checkbox progress (`X/N`). Also show count of archived plans in `done/`.\n- If $ARGUMENTS starts with `focus <name>`: set `status=active` in the matching plan's `<!-- plan-meta: ... -->` header (creating the header if missing) and set `status=paused` on any other open plans for the same workspace. Confirm the newly focused plan and its next unchecked slice.\n- If $ARGUMENTS starts with `done <name>` (or `archive <name>`): set `status=done` in the matching plan header and move it to `~/.opencode/plan/done/<YYYY-MM-DD>-<filename>`. Confirm archival and list any remaining open plans.\n- If $ARGUMENTS starts with `pause <name>`: set `status=paused` in the matching plan header and confirm."
+    }
+  },
   "providers": {
-    "strata-local": {
-      "type": "openai-compatible",
-      "name": "Qwen4-35B Local (Strata + DFlash2)",
+    "local-llm": {
+      "package": "aisdk:@ai-sdk/openai-compatible",
+      "name": "Local LLM (Strata / Dock)",
       "settings": {
         "baseURL": "http://127.0.0.1:19238/v1",
-        "apiKey": "strata-local"
+        "apiKey": "local",
+        "timeout": false,
+        "headerTimeout": 600000,
+        "chunkTimeout": 600000
       },
       "models": {
         "qwen4-35b-a3b-ud-q3_k_xl": {
-          "name": "Qwen4-35B-A3B (Strata 12GB)",
+          "name": "Qwen4 · Strata",
           "limit": {
             "context": 311296,
             "output": 32768
           },
           "capabilities": {
             "tools": true,
-            "reasoning": true,
-            "input": ["text", "image"]
-          },
-          "options": {
-            "reasoningField": "reasoning_content"
-          },
-          "variants": {
-            "off": {
-              "chat_template_kwargs": { "enable_thinking": false }
-            },
-            "low": {
-              "chat_template_kwargs": { "enable_thinking": true },
-              "reasoning_effort": "low"
-            },
-            "high": {
-              "chat_template_kwargs": { "enable_thinking": true },
-              "reasoning_effort": "high"
+            "input": [
+              "text",
+              "image"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "xhigh"
+              ]
             }
-          }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "streamUsage": true
+          },
+          "variants": [
+            {
+              "id": "high",
+              "body": {
+                "reasoning_effort": "high"
+              }
+            },
+            {
+              "id": "low",
+              "body": {
+                "reasoning_effort": "low"
+              }
+            },
+            {
+              "id": "xhigh",
+              "body": {
+                "reasoning_effort": "xhigh"
+              }
+            },
+            {
+              "id": "off",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
         }
       }
     }
-  },
-  "model": "strata-local/qwen4-35b-a3b-ud-q3_k_xl",
-  "policies": {
-    "disableCloudFallback": true,
-    "allowExternalTelemetry": false
   }
 }

@@ -123,7 +123,7 @@ Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server 
 - **`scripts/chat_tui.py` (`make chat`):** streaming terminal chat TUI with tinted thinking output and `/think`, `/temp`, `/status`, `/clear` commands.
 
 ### 3. OpenCode v2 / Coding Agents (`make server`)
-`make server` exposes `http://127.0.0.1:19238/v1` (OpenAI `/v1/chat/completions` + Anthropic `/v1/messages`, verified structured `tool_calls`, Vision, and `reasoning_content`). Copy [opencode.example.json](opencode.example.json) to `~/.config/opencode/opencode.json` (set model ID to `qwen4-35b-a3b-ud-q3_k_xl` or `qwen4-35b-a3b-ud-iq4_xs` matching your active bundle).
+`make server` exposes `http://127.0.0.1:19238/v1` (OpenAI `/v1/chat/completions` + Anthropic `/v1/messages`, verified structured `tool_calls`, Vision, and `reasoning_content`). Copy [opencode.example.json](opencode.example.json) to `~/.config/opencode/opencode.json` and [docs/OPENCODE_AGENTS.example.md](docs/OPENCODE_AGENTS.example.md) to `~/.config/opencode/AGENTS.md` for the ready-to-use two-stage local harness (`plan=xhigh`, `build=high`, `explore/summary/compaction=low`, `title=off`, plus `/big-picture`, `/slice`, `/slice-fresh`, and `/plans` slash commands).
 
 ---
 
@@ -150,7 +150,8 @@ Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server 
 | **[docs/EXPERIMENTS_MUSE_GLIMMER_STRATA.md](docs/EXPERIMENTS_MUSE_GLIMMER_STRATA.md)** | Archived RTX 3060 12 GB evaluation of `Muse-Glimmer-1.5-30B` (`alesha-pro/Strata sm_86` vs. `llama.cpp` vs. `Qwen4-35B-A3B`), full context/coding/tool-call numbers, and why `Qwen4` remains the sole daily driver |
 | **[docs/WATCHLIST_DEEPSEEK_V41_GSQ_RCO.md](docs/WATCHLIST_DEEPSEEK_V41_GSQ_RCO.md)** | Future hardware-upgrade watchlist for `DeepSeek-V4.1-Flash-1214` (763B GSQ-RCO GGUF on upstream `Niko1221/Strata` `strata-dsv41`): sizes, benchmark recovery, and RAM/VRAM/NVMe thresholds |
 | **[docs/ARCHITECTURE_AND_GUARDRAILS.md](docs/ARCHITECTURE_AND_GUARDRAILS.md)** | How Strata's shadow pool, early KV prefetch, Slim DFlash2, and direct NVMe PLE work alongside `strata-lab`'s cgroup/VRAM guardrails and hardlinked storage |
-| **[opencode.example.json](opencode.example.json)** | Ready-to-use OpenCode v2 provider config (`reasoning_content`, Vision, `tools`, `off`/`low`/`high` thinking variants, zero-cloud policy) |
+| **[opencode.example.json](opencode.example.json)** | Ready-to-use OpenCode v2.5+ config (`reasoning_content`, Vision, `tools`, per-agent effort `plan=xhigh`/`build=high`/`explore=low`, `/big-picture` + `/slice` + `/slice-fresh` + `/plans` workflow, zero-cloud policy) |
+| **[docs/OPENCODE_AGENTS.example.md](docs/OPENCODE_AGENTS.example.md)** | Companion `~/.config/opencode/AGENTS.md` anti-overthinking & sliced-execution operating rules for local Qwen4 / Strata |
 | **[AGENTS.md](AGENTS.md)** | Repository constraints, zero-dependency rules, privacy gates, and required verification checks |
 
 ---
