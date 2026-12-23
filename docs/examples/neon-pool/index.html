@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>NEO SUCUCA — Mega Pool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+  * { margin:0; padding:0; box-sizing:border-box; }
+  html, body { height:100%; overflow:hidden; background:#04050c; touch-action:none; }
+  body { font-family:'Press Start 2P', monospace; -webkit-user-select:none; user-select:none; }
+
+  #game, #game canvas { position:fixed; inset:0; width:100vw; height:100vh; display:block; }
+
+
+  /* CRT: scanlines + vinheta */
+  #scanlines { position:fixed; inset:0; z-index:5; pointer-events:none;
+    background:repeating-linear-gradient(0deg, rgba(0,0,0,.22) 0px, rgba(0,0,0,.22) 1px, transparent 1px, transparent 3px); }
+  #vignette { position:fixed; inset:0; z-index:6; pointer-events:none;
+    background:radial-gradient(ellipse at center, transparent 52%, rgba(2,3,10,.55) 100%); }
+
+  /* HUD */
+  #hud { position:fixed; inset:0; z-index:10; pointer-events:none; }
+  #topbar { position:absolute; top:14px; left:50%; transform:translateX(-50%);
+    display:flex; gap:10px; flex-wrap:wrap; justify-content:center; }
+  .pill { font-size:9px; color:#7defff; background:rgba(6,10,24,.78);
+    border:2px solid rgba(0,240,255,.45); padding:7px 10px;
+    text-shadow:0 0 6px rgba(0,240,255,.8);
+    box-shadow:0 0 12px rgba(0,240,255,.15), inset 0 0 8px rgba(0,240,255,.08); }
+  .pill span { color:#ffe600; text-shadow:0 0 6px rgba(255,230,0,.8); }
+
+  #powerwrap { position:absolute; bottom:20px; left:50%; transform:translateX(-50%);
+    display:flex; align-items:center; gap:10px; }
+  #powerlabel { font-size:9px; color:#ff2bd6; text-shadow:0 0 8px rgba(255,43,214,.9); }
+  #powerbar { width:min(46vw,380px); height:16px; border:2px solid rgba(0,240,255,.6);
+    background:rgba(6,10,24,.8); position:relative; box-shadow:0 0 14px rgba(0,240,255,.2); }
+  #powerbar::after { content:''; position:absolute; inset:0; pointer-events:none;
+    background:repeating-linear-gradient(90deg, transparent 0 9px, rgba(4,5,12,.85) 9px 11px); }
+  #powerfill { height:100%; width:0%; background:linear-gradient(90deg,#00f0ff,#ffe600 55%,#ff2bd6); }
+  #powern { font-size:9px; color:#7defff; width:44px; }
+
+  #msg { position:fixed; top:24%; left:0; right:0; z-index:11; text-align:center;
+    font-size:clamp(13px,2.6vw,24px); color:#ffe600;
+    text-shadow:0 0 10px currentColor, 3px 3px 0 rgba(0,0,0,.6);
+    opacity:0; transition:opacity .35s; pointer-events:none; }
+  #msg.show { opacity:1; }
+
+  #muteBtn { position:fixed; right:14px; bottom:16px; z-index:12; pointer-events:auto;
+    font-family:inherit; font-size:8px; color:#7defff; background:rgba(6,10,24,.8);
+    border:2px solid rgba(0,240,255,.45); padding:8px 10px; cursor:pointer; }
+  #muteBtn:hover { background:rgba(0,240,255,.15); }
+
+  /* overlays */
+  .overlay { position:fixed; inset:0; z-index:20; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; gap:22px; text-align:center;
+    background:rgba(3,4,10,.86); padding:20px; }
+  .overlay.hidden { display:none; }
+  .overlay h1 { font-size:clamp(22px,5vw,42px); color:#00ff88; line-height:1.3;
+    text-shadow:0 0 18px rgba(0,255,136,.8), 4px 4px 0 #003a22; }
+  #menu h1 { font-size:clamp(26px,6vw,54px); color:#ff2bd6; line-height:1.3;
+    text-shadow:0 0 18px rgba(255,43,214,.8), 4px 4px 0 #003a44, -3px -3px 0 rgba(0,240,255,.55); }
+  #menu h1 span { display:block; color:#ffe600;
+    text-shadow:0 0 18px rgba(255,230,0,.7), 4px 4px 0 #4a2a00; }
+  .sub { font-size:clamp(8px,1.4vw,11px); color:#7defff; letter-spacing:2px;
+    text-shadow:0 0 8px rgba(0,240,255,.7); }
+  .press { font-size:clamp(10px,1.8vw,14px); color:#00ff88;
+    text-shadow:0 0 10px rgba(0,255,136,.9); animation:blink 1s steps(2) infinite; }
+  @keyframes blink { 50% { opacity:.15; } }
+  .controls { font-size:clamp(7px,1.2vw,10px); color:rgba(200,220,255,.75); line-height:2.3;
+    border:2px solid rgba(0,240,255,.3); padding:14px 18px; background:rgba(6,10,24,.6); }
+  .controls b { color:#ffe600; }
+  #netwarn { display:none; color:#ff3355; font-size:9px; line-height:2; }
+  .stats { font-size:clamp(9px,1.5vw,12px); color:#7defff; line-height:2.5; }
+  .stats b { color:#ffe600; }
+
+  /* botões de menu / fim de partida */
+  .menu { display:flex; flex-direction:column; gap:12px; }
+  .mbtn { font-family:inherit; font-size:clamp(10px,1.6vw,13px); color:#7defff;
+    background:rgba(6,10,24,.85); border:2px solid rgba(0,240,255,.5);
+    padding:15px 26px; min-width:min(360px,84vw); cursor:pointer;
+    text-shadow:0 0 8px rgba(0,240,255,.7);
+    box-shadow:0 0 12px rgba(0,240,255,.12), inset 0 0 8px rgba(0,240,255,.06); }
+  .mbtn:hover, .mbtn.sel { background:rgba(0,240,255,.16); color:#ffe600;
+    border-color:#ffe600; text-shadow:0 0 8px rgba(255,230,0,.8);
+    box-shadow:0 0 18px rgba(255,230,0,.3), inset 0 0 10px rgba(255,230,0,.1); }
+  .mbtn.alt { color:rgba(200,220,255,.8); border-color:rgba(200,220,255,.35);
+    text-shadow:none; box-shadow:none; }
+  .mbtn.alt:hover { background:rgba(200,220,255,.12); color:#fff; border-color:#fff; }
+  #btnRestart { font-family:inherit; font-size:11px; color:#04050c; background:#00f0ff;
+    border:0; padding:14px 22px; cursor:pointer; box-shadow:0 0 18px rgba(0,240,255,.6); }
+  #btnRestart:hover { background:#ffe600; box-shadow:0 0 18px rgba(255,230,0,.6); }
+
+  /* telas baixas (mobile paisagem): compacta os overlays */
+  @media (max-height:620px) {
+    .overlay { gap:10px; }
+    #menu h1 { font-size:clamp(16px,4.5vh,30px); }
+    .overlay h1 { font-size:clamp(16px,4.5vh,30px); }
+    .mbtn { padding:10px 18px; font-size:clamp(9px,1.9vh,11px); min-width:min(320px,80vw); }
+    .menu { gap:8px; }
+    .controls { line-height:1.9; padding:8px 12px; }
+    .stats { line-height:2; }
+    .sub { letter-spacing:1px; }
+  }
+</style>
+</head>
+<body>
+  <div id="game"></div>
+  <div id="scanlines"></div>
+  <div id="vignette"></div>
+
+  <div id="hud">
+    <div id="topbar">
+      <div class="pill" id="scorepill"><span id="scorelabel">SCORE</span> <span id="score">0</span></div>
+      <div class="pill" id="metapill" style="display:none">META <span id="meta">0</span></div>
+      <div class="pill" id="chancepill" style="display:none">CHANCES <span id="chances">0</span></div>
+      <div class="pill" id="targetpill" style="display:none">ALVO <span id="target">1</span></div>
+      <div class="pill" id="shotspill">TACADAS <span id="shots">0</span></div>
+      <div class="pill" id="timepill">TEMPO <span id="time">0:00</span></div>
+      <div class="pill">NA MESA <span id="left">15</span></div>
+      <div class="pill" id="p1pill" style="display:none">P1 <span id="p1pots">0</span></div>
+      <div class="pill" id="p2pill" style="display:none">P2 <span id="p2pots">0</span></div>
+      <div class="pill" id="turnpill" style="display:none">VEZ: <span id="turnname">J1</span></div>
+    </div>
+    <div id="powerwrap">
+      <span id="powerlabel">FORÇA</span>
+      <div id="powerbar"><div id="powerfill"></div></div>
+      <span id="powern">0%</span>
+    </div>
+  </div>
+
+  <div id="msg"></div>
+  <button id="muteBtn">SOM: ON</button>
+
+  <div id="menu" class="overlay">
+    <h1>NEO SUCUCA<span>MEGA POOL</span></h1>
+    <div class="sub">16-BITS // VISÃO DE CIMA // THREE.JS</div>
+    <div class="menu">
+      <button class="mbtn" data-mode="free">&#9654; MODO LIVRE</button>
+      <button class="mbtn" data-mode="story">&#9654; MODO HISTÓRIA</button>
+      <button class="mbtn" data-mode="versus">&#9654; 2 JOGADORES</button>
+    </div>
+    <div class="sub" id="modehint"></div>
+    <div class="controls">
+      <b>MOUSE</b> MIRAR &nbsp;&middot;&nbsp; <b>SEGURAR</b> CARREGA A FORÇA &nbsp;&middot;&nbsp; <b>SOLTAR</b> DÁ A TACADA<br>
+      <b>&#8593;&#8595;</b> ESCOLHER &nbsp;&middot;&nbsp; <b>ENTER</b> CONFIRMAR &nbsp;&middot;&nbsp; <b>M</b> SOM &nbsp;&middot;&nbsp; <b>R</b> REINICIAR &nbsp;&middot;&nbsp; <b>ESC</b> MENU
+    </div>
+    <div id="netwarn">&#9888; NÃO CONSEGUI CARREGAR O THREE.JS.<br>CONFIRA SUA CONEXÃO E RECARREGUE (F12).</div>
+  </div>
+
+  <div id="winov" class="overlay hidden">
+    <h1>MESA LIMPA!</h1>
+    <div class="sub">TODAS AS BOLAS NAS CAÇAPAS</div>
+    <div class="stats">
+      TEMPO <b id="stTime">0:00</b><br>
+      TACADAS <b id="stShots">0</b><br>
+      SCORE <b id="stScore">0</b>
+    </div>
+    <button id="btnRestart">JOGAR DE NOVO</button>
+    <button id="btnWinMenu" class="mbtn alt">MENU</button>
+    <div class="sub">OU APERTE <b style="color:#ffe600">R</b></div>
+  </div>
+
+  <div id="roundov" class="overlay hidden">
+    <h1 id="roundTitle">ESTÁGIO VENCIDO!</h1>
+    <div class="sub" id="roundSub"></div>
+    <div class="stats" id="roundStats"></div>
+    <button id="btnRoundNext" class="mbtn">PRÓXIMO ESTÁGIO &#9654;</button>
+    <button id="btnRoundMenu" class="mbtn alt">MENU</button>
+  </div>
+
+  <script>
+    // aviso se o módulo (three.js via CDN) não carregar
+    setTimeout(function(){ if(!window.__booted){ document.getElementById('netwarn').style.display='block'; } }, 5000);
+  </script>
+  <script type="importmap">
+    { "imports": { "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js" } }
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
