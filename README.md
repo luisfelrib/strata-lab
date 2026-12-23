@@ -147,6 +147,7 @@ Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server 
 | :--- | :--- |
 | **[docs/BENCHMARKS_RTX3060.md](docs/BENCHMARKS_RTX3060.md)** | Complete RTX 3060 12 GB empirical matrices (`UD-Q3_K_XL` vs `UD-IQ4_XS` vs `llama.cpp`), `4K→263K` & `328.7K` (`500K`) filled curves, `--draft-vocab en` vs `latin`, and honest trade-offs |
 | **[docs/SHOWCASE_ONE_SHOT.md](docs/SHOWCASE_ONE_SHOT.md)** | Untouched 1-shot Three.js r170 Cyberpunk Voxel City generated locally on RTX 3060 (`613` lines, `0` errors, `119.8 tok/s`), frozen prompt, and honest capability/limitation analysis |
+| **[docs/EXPERIMENTS_MUSE_GLIMMER_STRATA.md](docs/EXPERIMENTS_MUSE_GLIMMER_STRATA.md)** | Archived RTX 3060 12 GB evaluation of `Muse-Glimmer-1.5-30B` (`alesha-pro/Strata sm_86` vs. `llama.cpp` vs. `Qwen4-35B-A3B`), full context/coding/tool-call numbers, and why `Qwen4` remains the sole daily driver |
 | **[docs/ARCHITECTURE_AND_GUARDRAILS.md](docs/ARCHITECTURE_AND_GUARDRAILS.md)** | How Strata's shadow pool, early KV prefetch, Slim DFlash2, and direct NVMe PLE work alongside `strata-lab`'s cgroup/VRAM guardrails and hardlinked storage |
 | **[opencode.example.json](opencode.example.json)** | Ready-to-use OpenCode v2 provider config (`reasoning_content`, Vision, `tools`, `off`/`low`/`high` thinking variants, zero-cloud policy) |
 | **[AGENTS.md](AGENTS.md)** | Repository constraints, zero-dependency rules, privacy gates, and required verification checks |

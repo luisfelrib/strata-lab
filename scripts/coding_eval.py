@@ -138,10 +138,24 @@ def call_chat_api(
     prompt_tokens = usage.get("prompt_tokens")
     completion_tokens = usage.get("completion_tokens")
     cached_tokens = timings.get("cache_n")
-    prefill_tps = timings.get("prompt_per_second")
-    decode_tps = timings.get("predicted_per_second")
+    if cached_tokens is None:
+        cached_tokens = timings.get("cached_tokens")
+
+    pp_s = timings.get("pp_s")
     prompt_ms = timings.get("prompt_ms")
+    if prompt_ms is None:
+        prompt_ms = timings.get("prefill_ms")
+    prefill_tps = timings.get("prompt_per_second")
+    if prefill_tps is None and prompt_tokens and pp_s and float(pp_s) > 0:
+        eval_toks = max(1, int(prompt_tokens) - int(cached_tokens or 0))
+        prefill_tps = eval_toks / float(pp_s)
+
+    decode_tps = timings.get("predicted_per_second")
+    if decode_tps is None:
+        decode_tps = timings.get("tok_s")
     predicted_ms = timings.get("predicted_ms")
+    if predicted_ms is None and timings.get("seconds") is not None:
+        predicted_ms = float(timings["seconds"]) * 1000.0
 
     return {
         "content": content,
