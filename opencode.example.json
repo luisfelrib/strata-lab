@@ -178,6 +178,67 @@
               }
             }
           ]
+        },
+        "nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs": {
+          "name": "NemoChonk · 95B",
+          "limit": {
+            "context": 65536,
+            "output": 32768
+          },
+          "capabilities": {
+            "tools": true,
+            "input": [
+              "text"
+            ],
+            "output": [
+              "text"
+            ],
+            "temperature": true,
+            "reasoning": {
+              "supported": true,
+              "toggle": true,
+              "effort": [
+                "low",
+                "high",
+                "xhigh"
+              ]
+            }
+          },
+          "compatibility": {
+            "reasoningField": "reasoning_content",
+            "streamUsage": true
+          },
+          "variants": [
+            {
+              "id": "high",
+              "body": {
+                "reasoning_effort": "high",
+                "reasoning_budget_tokens": 4096
+              }
+            },
+            {
+              "id": "low",
+              "body": {
+                "reasoning_effort": "low",
+                "reasoning_budget_tokens": 2048
+              }
+            },
+            {
+              "id": "xhigh",
+              "body": {
+                "reasoning_effort": "high",
+                "reasoning_budget_tokens": 8192
+              }
+            },
+            {
+              "id": "off",
+              "body": {
+                "chat_template_kwargs": {
+                  "enable_thinking": false
+                }
+              }
+            }
+          ]
         }
       }
     }

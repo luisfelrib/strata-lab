@@ -14,8 +14,11 @@ if str(SCRIPTS_DIR) not in sys.path:
     sys.path.insert(0, str(SCRIPTS_DIR))
 
 import git_guard  # noqa: E402
+import json
 import model_storage as ms  # noqa: E402
+import run_nemochonk_safe as rn  # noqa: E402
 import run_strata_safe as rs  # noqa: E402
+import setup_nemochonk as sn  # noqa: E402
 import web_chat  # noqa: E402
 
 
@@ -131,7 +134,62 @@ class TestStrataLauncher(unittest.TestCase):
         self.assertTrue(git_guard.check_path("bundles/Qwen4-35B-A3B-UD-Q3_K_XL/trunk40.gguf"))
         self.assertTrue(git_guard.check_path("engine/junie-cuda135/bin/strata-server"))
         self.assertTrue(git_guard.check_path("dflash2.pack"))
+        self.assertTrue(git_guard.check_path("NemoChonk-Nano-95B-A7B-DMTP5.strata"))
         self.assertEqual(git_guard.check_path("scripts/run_strata_safe.py"), [])
+        self.assertEqual(git_guard.check_path("scripts/run_nemochonk_safe.py"), [])
+
+    def test_nemochonk_guardrails_discovery_and_profile(self) -> None:
+        warns, errs = rn.check_guardrails(_gpu(vram_free=11.4), _mem(total=31.2, avail=28.0), 65536, 1400)
+        self.assertEqual((warns, errs), ([], []))
+
+        _, e_busy = rn.check_guardrails(_gpu(vram_free=6.0), _mem(), 65536, 1400, allow_unsafe=False)
+        self.assertTrue(any("Insufficient free VRAM" in e for e in e_busy))
+
+        w_ram, _ = rn.check_guardrails(_gpu(vram_free=11.4), _mem(total=15.6, avail=12.0), 65536, 1400)
+        self.assertTrue(any("< 30 GiB" in w for w in w_ram))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            mdir = Path(tmp) / rn.DEFAULT_MODEL_SUBDIR
+            (mdir / "tokenizer").mkdir(parents=True)
+            (mdir / "tokenizer" / "tekken.json").write_text("{}", encoding="utf-8")
+            iq3 = mdir / "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ3_S.gguf"
+            iq2 = mdir / "NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-IQ2_XXS.gguf"
+            dmtp = mdir / rn.DMTP5_FILENAME
+            iq3.write_bytes(b"x")
+            dmtp.write_bytes(b"y")
+            self.assertEqual(rn.discover_nemochonk_gguf(models_dir=Path(tmp)), iq3.resolve())
+
+            iq2.write_bytes(b"z")
+            self.assertEqual(rn.discover_nemochonk_gguf(models_dir=Path(tmp)), iq2.resolve())
+            self.assertEqual(rn.discover_nemochonk_gguf(quant_pref="IQ3_S", models_dir=Path(tmp)), iq3.resolve())
+
+            found_dmtp, found_tok = rn.discover_companions(iq2)
+            self.assertEqual(found_dmtp, dmtp)
+            self.assertEqual(found_tok, mdir / "tokenizer")
+
+            cfg = rn.build_nemochonk_profile(
+                engine_dir=Path("/opt/ncx"),
+                control_dir=Path("/opt/ctrl"),
+                model_gguf=iq2,
+                tokenizer_dir=found_tok,
+                dmtp5_path=found_dmtp,
+                host="127.0.0.1",
+                port=19242,
+                ctx_size=65536,
+                vram_reserve_mib=1400,
+                reasoning_budget=4096,
+            )
+            self.assertEqual(cfg["arch"], "nemochonk")
+            self.assertEqual(cfg["model_name"], "nemochonk-nano-95b-a7b-gsq-rco-iq2_xxs")
+            self.assertEqual(cfg["vram_reserve_mib"], 1400)
+            self.assertEqual(cfg["reasoning_budget_tokens"], 4096)
+            self.assertEqual(cfg["nemochonk_dmtp5"], str(found_dmtp))
+
+        self.assertIn("IQ2_XXS", sn.GSQRCO_QUANTS)
+        dock = json.loads((REPO_ROOT / "dock-profile-nemochonk.json").read_text(encoding="utf-8"))
+        self.assertEqual(dock["id"], "strata-nemochonk")
+        self.assertEqual(dock["port"], 19242)
+        self.assertIn("scripts/run_nemochonk_safe.py", dock["start_cmd"])
 
     def test_shared_model_storage_migrates_and_links_without_touching_gitkeep(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:

@@ -44,7 +44,7 @@ Prefer the terminal or coding agents?
 - **`make chat`** — zero-dependency streaming Terminal Chat TUI (starts/stops Strata automatically).
 - **`make server`** — guarded OpenAI & Anthropic-compatible API on `http://127.0.0.1:19238/v1` (`~304K` default, `make server-500k` for `512,000` context).
 - **Shared model storage (`~/.local/share/llm-models`):** `make setup` prompts to store weights in the XDG shared folder (`~/.config/local-llm-lab/storage.json`, zero duplication with `qwen4-turing-lab`), hardlinking the identical `10.73 GiB` Engram shard (`--link-ple`) and sharing `mmproj-BF16.gguf`.
-- **Multi-engine desktop tray (`local-llm-dock`):** plug `strata-lab` and `qwen4-turing-lab` into a single configurable Ubuntu/GNOME Glass Control Center via `dock-profile.json` (`make import-lab LAB=../strata-lab` in **[local-llm-dock](https://github.com/luisfelrib/local-llm-dock)**).
+- **Multi-engine desktop tray (`local-llm-dock`):** plug `strata-lab` (`dock-profile.json` for Qwen4 and `dock-profile-nemochonk.json` for NemoChonk-Nano-95B) and `qwen4-turing-lab` into a single configurable Ubuntu/GNOME Glass Control Center (`make import-lab LAB=../strata-lab` and `make import-lab LAB=../strata-lab/dock-profile-nemochonk.json` in **[local-llm-dock](https://github.com/luisfelrib/local-llm-dock)**).
 
 **Prerequisites:** Ubuntu/Debian x64 Linux with an NVIDIA **Ampere / Ada / Blackwell (`SM >= 8.0`)** GPU (`12–32 GB` VRAM), NVIDIA driver supporting CUDA 13.0+ (`580+`), `32 GB` RAM recommended (24 GB+ minimum), NVMe SSD, and Python 3 (stdlib only — zero `pip` installs, zero compilation required!).
 
@@ -68,6 +68,11 @@ All numbers measured on the **same consumer desktop**: **NVIDIA RTX 3060 12 GB (
 - **Both tie 100% on verified quality:** `5/8 (62.5%)` isolated Python coding suite, `6/6` filled-context executable code + factual recall through `263K` (plus `328.7K` real filled inside `500K`), clean OpenCode `tool_calls`, and Vision ON.
 - **Pick `UD-Q3_K_XL` (default)** if you want **lowest RAM (`-1.05 GiB`, under `20 GiB` at `304K` and `21.7–23.1 GiB` at `500K`)**, higher expert cache hit rate (`+1.0–2.3 pp`), and the highest warm short-prompt average (`116.6 tok/s`).
 - **Keep `UD-IQ4_XS`** if you already downloaded it for `qwen4-turing-lab`: zero extra download, identical quality, and actually **`+5.6%` faster on long coding bursts** (`159.9 tok/s` avg, `176.6` peak) and `4K→263K` filled decode (`127.8–171.0 tok/s`).
+
+### Heavy-Reasoning Companion: `NemoChonk-Nano-95B-A7B` (`GSQ-RCO-IQ2_XXS` + `DMTP-5`)
+Need maximum coding accuracy on a 12 GB RTX + 32 GB RAM desktop? `strata-lab` also ships an official SHA-256 verified setup and guarded launcher for **Mistral 5 NemoChonk-Nano-95B-A7B** (`95.2B` total / `6.7B` active MoE, **[ISTA-DASLab GSQ-RCO IQ2_XXS](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF)** `26.21 GiB` + `1.00 GiB` lossless `DMTP-5` on upstream `Niko1221/Strata v0.2.42`):
+- **Verified RTX 3060 12 GB performance (`64K` ctx, `vram_reserve_mib=1400` keeping `>= 1.1 GiB` VRAM free at peak):** **`61.0 tok/s`** warm avg (`83–86%` VRAM expert cache hit), **`7/8 (87.5%)`** coding without thinking (`64.5 tok/s`), **`8/8 (100.0%)`** coding with thinking (`58.6 tok/s`), clean OpenCode `tool_calls` (`1.34s`), and **0-error 1-shot Three.js Cyberpunk City** (`834` lines, `207.7s` with `reasoning_budget_tokens=3500`, [HTML](docs/examples/cyberpunk-voxel-city-nemochonk.html)).
+- **Trade-off vs. Qwen4:** pins `~24.5 GiB` engine RSS (`~27.3 GiB` total RAM on a `32 GB` host, `0` swap), so keep **Qwen4-35B-A3B** (`make server`, `19.4 GiB` RAM, `116–177 tok/s`, `304K–500K` ctx, Vision ON) for daily flow and switch to **NemoChonk-Nano-95B** (`make setup-nemochonk` → `make server-nemochonk` on `:19242`, or 1-click via `local-llm-dock`) for hard architecture, reviews, and deep debugging.
 
 ---
 
@@ -145,8 +150,11 @@ Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server 
 | Command | Purpose |
 | :--- | :--- |
 | `make setup` / `make setup-engine` | Download Strata CUDA 13.5 (SHA-256 verified), pack DFlash2, & prepare Qwen4 bundle (`QUANT=UD-Q3_K_XL` or `MODEL=/path/to/shard1.gguf`) |
+| `make setup-nemochonk` | Download Strata `v0.2.42` (`0.1.94`) CUDA 13 + SHA-256 verified `NemoChonk-Nano-95B` (`IQ2_XXS`, `26.21 GiB`) + `DMTP-5` (`1.00 GiB`) |
 | `make doctor` / `make dry` | Inspect GPU SM/VRAM, RAM, binaries, and bundles · preview exact resolved command & guardrails without launching |
+| `make doctor-nemochonk` / `make dry-nemochonk` | Inspect NemoChonk-Nano-95B binaries, GGUF, DMTP-5, and desktop guardrails (`1400 MiB` VRAM reserve + `4096` thinking budget) |
 | `make server` / `make server-256k` / `make server-500k` | Launch guarded Strata OpenAI API (`304K` default / `256K` / `512,000`; overrides: `QUANT=`, `CTX=`, `VISION=on\|off`, `DRAFT_VOCAB=en\|latin\|off`) |
+| `make server-nemochonk` | Launch guarded NemoChonk-Nano-95B OpenAI/Anthropic API + built-in Web UI on `http://127.0.0.1:19242` (`NEMO_CTX=65536`, `NEMO_BUDGET=4096`) |
 | `make web` / `make chat` | Launch Dark-Glass Web Chat UI (`:19239`) · launch streaming Terminal Chat TUI (both auto-start Strata if offline) |
 | `make bench` / `make bench-full` | Run 5-workload warm matrix (`304K` & `500K`) · run tool-call + Vision + 8-task coding + `4K→263K` curve |
 | `make quality-code` / `make context-curve` | Run 8 isolated Python unit-test tasks · run filled-context degradation curve (`4K → 263K+`) against a live server |
@@ -172,5 +180,5 @@ Because JetBrains' `strata_server.py` is a headless OpenAI/Anthropic API server 
 
 ## Credits & License
 
-- Built on **[JetBrains-Hardware/Strata](https://github.com/JetBrains-Hardware/Strata)** (upstream Strata by Niko1221), **[incoai/Qwen4-35B-A3B-DFlash2](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2)**, and **[Unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)** GGUF quantizations.
+- Built on **[JetBrains-Hardware/Strata](https://github.com/JetBrains-Hardware/Strata)**, upstream **[Niko1221/Strata](https://github.com/Niko1221/Strata)** (`strata-nemochonk` `0.1.94`), **[incoai/Qwen4-35B-A3B-DFlash2](https://huggingface.co/incoai/Qwen4-35B-A3B-DFlash2)**, **[ISTA-DASLab GSQ-RCO](https://huggingface.co/ISTA-DASLab/NemoChonk-Nano-95B-A7B-Preview-GSQ-RCO-GGUF)**, and **[Unsloth](https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF)** GGUF quantizations.
 - Repository wrappers, guardrails, Web UI, TUI, and benchmark harness are licensed under **MIT** ([LICENSE](LICENSE)).

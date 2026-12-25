@@ -8,6 +8,7 @@ models/
 bundles/
 *.gguf
 *.pack
+*.strata
 *.safetensors
 *.bin
 *.tar.gz

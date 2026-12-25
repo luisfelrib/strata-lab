@@ -56,6 +56,7 @@ FORBIDDEN_EXTENSIONS = (
     ".gguf",
     ".ggml",
     ".pack",
+    ".strata",
     ".safetensors",
     ".bin",
     ".so",

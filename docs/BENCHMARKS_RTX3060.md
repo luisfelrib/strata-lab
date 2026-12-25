@@ -91,3 +91,33 @@ All end-to-end checks passed against live Strata (`UD-IQ4_XS` and `UD-Q3_K_XL`):
 2. **Higher pinned RAM (~19.4–23.1 GiB):** Fits cleanly on `32 GB` hosts (leaving `8–12 GiB` for OS/browser/IDE with `0` swap), but `16 GB` RAM machines should stick to `qwen4-turing-lab` (`llama.cpp`).
 3. **One-time bundle preparation (~30s, ~18–19 GiB `trunk40.gguf` + `pack/`):** `prepare_qwen4_gguf.py` splits the trunk from the MTP block and builds the packed arena (`ple.gguf` is hardlinked at 0 extra bytes).
 4. **Specialized engine:** Supports Qwen4 & Inkling on `SM >= 8.0` NVIDIA Linux GPUs only (no generic GGUFs, no 6 GB Turing `SM 7.5`, no macOS Metal, no LoRA hot-toggle — use `qwen4-turing-lab` for all of those).
+
+---
+
+## 6. Heavy-Reasoning Mode: `NemoChonk-Nano-95B-A7B` (`GSQ-RCO-IQ2_XXS` + `DMTP-5`) & Upstream Qwen4 A/B
+
+Tested on the **same consumer desktop (`RTX 3060 12 GB SM 8.6`, PCIe 4.0 x16, Ryzen 5 5600X, 32 GB DDR4)** using official `Niko1221/Strata v0.2.42` (`0.1.94`) CUDA 13 binaries alongside `JetBrains-Hardware/Strata junie-0385cd90c`:
+
+### 6A. Qwen4-35B-A3B A/B (`JetBrains junie-0385cd90c` vs. `Niko1221/Strata v0.2.42`)
+
+| Engine (`Qwen4-35B-A3B UD-Q3_K_XL`, `304K`, DFlash2, Vision ON) | Warm 5-Workload Avg | RAM Used | Cold Boot | Free VRAM |
+| :--- | :---: | :---: | :---: | :---: |
+| **`JetBrains-Hardware/Strata` (`junie-0385cd90c`)** *(default)* | **`116.60 tok/s`** | **`19.43 GiB`** | `~35–37s` | `1,045 MiB` |
+| `Niko1221/Strata` (`v0.2.42` / `0.1.94` `strata-q4-lite`) | `89.80 tok/s` | `21.96 GiB` | `35.91s` | `1,091 MiB` |
+
+JetBrains' 12 GB optimizations (`--resident-shadow-mb 1024`, `--kv-early-pf`, `--exchange-rotate`, `--prefill-warm-cache`) remain **`+29.8%` faster** and **`-2.53 GiB` leaner** on Qwen4-35B-A3B, so `junie-0385cd90c` stays the Qwen4 default.
+
+### 6B. `NemoChonk-Nano-95B-A7B` (`ISTA-DASLab GSQ-RCO-IQ2_XXS`, `26.21 GiB` + `DMTP-5`, `1.00 GiB`)
+
+| Metric (`RTX 3060 12 GB`, `64K` ctx, `vram_reserve_mib=1400`) | **Qwen4-35B-A3B** (`UD-Q3_K_XL`) | **NemoChonk-Nano-95B** (`GSQ-RCO-IQ2_XXS` + DMTP-5) |
+| :--- | :---: | :---: |
+| **Warm 5-workload avg** | **`116.60 tok/s`** | `61.02 tok/s` *(JSON/SQL `70.6`, `83–86%` VRAM cache hit)* |
+| **8-task Python Coding (`think=OFF`)** | `5/8 (62.5%)` @ `151.4 tok/s` | **`7/8 (87.5%)`** @ **`64.46 tok/s`** *(peak `68.2`)* |
+| **8-task Python Coding (`think=ON`)** | `6/8 (75.0%)` @ `133.1 tok/s` | **`8/8 (100.0%)`** @ **`58.62 tok/s`** |
+| **OpenCode `tool_calls` + `role=tool` round-trip** | **PASS** | **PASS** (`1.34s` Turn 1, clean `tool_calls` JSON) |
+| **1-Shot Cyberpunk Voxel City (Three.js r170)** | **PASS** (`613` lines, `107.9s`, `0` errors) | **PASS** (`834` lines, `207.7s`, `0` errors with `reasoning_budget_tokens=3500`) |
+| **Desktop VRAM Free (idle / peak)** | `1,045 MiB` | **`1,350 MiB` / `1,124 MiB`** (`--vram-gib 10.28`) |
+| **Host RAM Used / Cold Boot** | **`19.43 GiB`** / `~35–37s` | `~27.3 GiB` (`~24.5 GiB` engine RSS, `0` swap) / `~53s` |
+
+**Practical pairing:** keep **Qwen4-35B-A3B** (`make server`) for high-throughput daily coding (`116–177 tok/s`, `304K–500K` context, Vision ON, ~11 GiB RAM free) and flip to **NemoChonk-Nano-95B** (`make server-nemochonk` or via `local-llm-dock`) for hard architecture, code review, and complex multi-file debugging (`8/8` coding score, `56–65 tok/s`, closing heavy browser tabs to respect the ~24.5 GiB RSS floor on 32 GB RAM hosts).
+

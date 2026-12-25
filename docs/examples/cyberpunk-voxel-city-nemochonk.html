@@ -1,0 +1,834 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Cyberpunk Voxel City — Night</title>
+<style>
+  :root { color-scheme: dark; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; background: #04050a; }
+  body { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: #d8e6ff; }
+  #app { position: fixed; inset: 0; }
+  canvas { display: block; }
+
+  #hud {
+    position: fixed; top: 14px; left: 14px; z-index: 10;
+    width: 300px; max-width: calc(100vw - 28px);
+    padding: 14px 16px;
+    background: linear-gradient(160deg, rgba(10,14,26,0.82), rgba(6,8,16,0.68));
+    border: 1px solid rgba(80,200,255,0.28);
+    border-radius: 12px;
+    backdrop-filter: blur(10px);
+    box-shadow: 0 10px 40px rgba(0,0,0,0.55), inset 0 0 30px rgba(0,180,255,0.05);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+  #hud h1 {
+    margin: 0 0 2px; font-size: 15px; letter-spacing: 1.2px;
+    color: #7ef9ff; text-shadow: 0 0 12px rgba(0,220,255,0.8);
+    font-weight: 700;
+  }
+  #hud .sub { color: #7a8fb5; font-size: 10px; letter-spacing: 0.6px; margin-bottom: 10px; }
+  #hud .stats {
+    display: grid; grid-template-columns: 1fr 1fr; gap: 4px 10px;
+    padding: 8px 0; margin-bottom: 8px;
+    border-top: 1px solid rgba(120,180,255,0.16);
+    border-bottom: 1px solid rgba(120,180,255,0.16);
+  }
+  #hud .stats span { color: #9fb6d8; }
+  #hud .stats b { color: #eaf6ff; font-weight: 600; }
+  #hover {
+    margin: 8px 0 10px; padding: 8px 10px; border-radius: 8px;
+    background: rgba(0,200,255,0.08);
+    border: 1px solid rgba(0,220,255,0.25);
+    color: #bff6ff; min-height: 34px;
+  }
+  #hover .empty { color: #6d7f9c; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 7px 0; }
+  .row label { flex: 0 0 92px; color: #8fa6c8; }
+  .row input[type=range] { flex: 1; accent-color: #00d8ff; }
+  .row input[type=checkbox] { accent-color: #ff3fd8; }
+  .row .val { width: 38px; text-align: right; color: #7ef9ff; }
+  button {
+    width: 100%; margin-top: 10px; padding: 9px 10px;
+    background: linear-gradient(120deg, rgba(0,180,255,0.22), rgba(255,40,210,0.22));
+    color: #eafcff; border: 1px solid rgba(120,220,255,0.45);
+    border-radius: 8px; cursor: pointer; font: inherit; letter-spacing: 0.8px;
+  }
+  button:hover { border-color: #7ef9ff; box-shadow: 0 0 18px rgba(0,220,255,0.35); }
+  #error {
+    position: fixed; inset: 0; z-index: 50; display: none;
+    align-items: center; justify-content: center; padding: 30px;
+    background: #04050a; color: #ffb4d8; text-align: center; font-size: 15px;
+  }
+  #error .box {
+    max-width: 520px; padding: 24px; border-radius: 12px;
+    border: 1px solid rgba(255,60,180,0.5); background: rgba(20,8,20,0.8);
+  }
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<div id="hud">
+  <h1>CYBERPUNK VOXEL CITY</h1>
+  <div class="sub">NEON GRID // NIGHT 2077</div>
+  <div class="stats">
+    <div>FPS <b id="fps">—</b></div>
+    <div>Buildings <b id="bcount">—</b></div>
+    <div>Draw calls <b id="dcalls">—</b></div>
+    <div>Sectors <b id="sectors">—</b></div>
+  </div>
+  <div id="hover"><span class="empty">Hover a building to inspect…</span></div>
+  <div class="row">
+    <label>Rain</label>
+    <input id="rain" type="range" min="0" max="100" value="55" />
+    <span class="val" id="rainVal">55</span>
+  </div>
+  <div class="row">
+    <label>Bloom</label>
+    <input id="bloom" type="range" min="0" max="200" value="100" />
+    <span class="val" id="bloomVal">1.00</span>
+  </div>
+  <div class="row">
+    <label>Auto-Orbit</label>
+    <input id="autoOrbit" type="checkbox" checked />
+  </div>
+  <button id="regen">REGENERATE CITY</button>
+</div>
+
+<div id="error"><div class="box">
+  <strong>WebGL2 unavailable.</strong><br />
+  This scene needs a browser with WebGL2 support. Try a recent version of Chrome, Firefox, Edge, or Safari.
+</div></div>
+
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+
+<script type="module">
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+
+// ---------- WebGL2 check ----------
+const testCanvas = document.createElement('canvas');
+if (!testCanvas.getContext('webgl2')) {
+  document.getElementById('error').style.display = 'flex';
+  throw new Error('WebGL2 not supported');
+}
+
+// ---------- Constants ----------
+const CITY_N = 10;          // grid cells per side
+const SPACING = 14;         // cell spacing
+const CITY_EXTENT = (CITY_N - 1) * SPACING;
+const MAX_BUILDINGS = CITY_N * CITY_N;
+const RAIN_MAX = 3200;
+const NEON_COLORS = [
+  new THREE.Color(0x00e5ff), // cyan
+  new THREE.Color(0xff2bd6), // magenta
+  new THREE.Color(0xffb000), // amber
+  new THREE.Color(0xa06bff), // violet
+  new THREE.Color(0x66ffcc), // mint
+  new THREE.Color(0x4d7dff)  // blue
+];
+
+// ---------- Renderer / scene ----------
+const app = document.getElementById('app');
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setSize(window.innerWidth, window.innerHeight);
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.05;
+app.appendChild(renderer.domElement);
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x04050a);
+scene.fog = new THREE.FogExp2(0x04050a, 0.0065);
+
+const camera = new THREE.PerspectiveCamera(55, window.innerWidth / window.innerHeight, 0.5, 600);
+camera.position.set(70, 52, 95);
+
+const controls = new OrbitControls(camera, renderer.domElement);
+controls.target.set(0, 18, 0);
+controls.enableDamping = true;
+controls.dampingFactor = 0.06;
+controls.minDistance = 25;
+controls.maxDistance = 260;
+controls.maxPolarAngle = Math.PI * 0.495;
+controls.autoRotateSpeed = 0.45;
+controls.autoRotate = false;
+
+// ---------- Lighting ----------
+scene.add(new THREE.HemisphereLight(0x223355, 0x050510, 0.55));
+const moon = new THREE.DirectionalLight(0x9fb6ff, 0.75);
+moon.position.set(-80, 120, -60);
+scene.add(moon);
+
+const neonLights = [];
+for (let i = 0; i < 5; i++) {
+  const c = NEON_COLORS[i % NEON_COLORS.length];
+  const light = new THREE.PointLight(c, 22, 90, 2);
+  light.position.set(
+    (Math.random() - 0.5) * CITY_EXTENT * 0.9,
+    12 + Math.random() * 35,
+    (Math.random() - 0.5) * CITY_EXTENT * 0.9
+  );
+  scene.add(light);
+  neonLights.push(light);
+}
+
+// ---------- Procedural canvas textures ----------
+function makeWindowTexture(palette, seed) {
+  const W = 128, H = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d');
+
+  // dark facade
+  ctx.fillStyle = '#080a12';
+  ctx.fillRect(0, 0, W, H);
+
+  // subtle facade noise
+  for (let i = 0; i < 900; i++) {
+    const v = 8 + Math.random() * 18;
+    ctx.fillStyle = `rgba(${v},${v + 4},${v + 12},0.5)`;
+    ctx.fillRect(Math.random() * W, Math.random() * H, 2, 2);
+  }
+
+  const cols = 6, rows = 12;
+  const cw = W / cols, ch = H / rows;
+
+  for (let r = 0; r < rows; r++) {
+    for (let c = 0; c < cols; c++) {
+      const x = c * cw + 2, y = r * ch + 2;
+      const w = cw - 4, h = ch - 4;
+      // window frame
+      ctx.fillStyle = '#11141f';
+      ctx.fillRect(x, y, w, h);
+      if (Math.random() < 0.62) {
+        const col = palette[(Math.random() * palette.length) | 0];
+        ctx.shadowColor = col;
+        ctx.shadowBlur = 6;
+        ctx.fillStyle = col;
+        ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+        ctx.shadowBlur = 0;
+        // inner highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.35)';
+        ctx.fillRect(x + 2, y + 2, w - 4, 2);
+      } else {
+        ctx.fillStyle = 'rgba(20,24,40,0.9)';
+        ctx.fillRect(x + 1, y + 1, w - 2, h - 2);
+      }
+    }
+  }
+
+  // vertical neon strips
+  for (let c = 0; c < cols; c++) {
+    if (Math.random() < 0.35) {
+      const col = palette[(Math.random() * palette.length) | 0];
+      ctx.shadowColor = col;
+      ctx.shadowBlur = 8;
+      ctx.fillStyle = col;
+      ctx.fillRect(c * cw, 0, 2, H);
+      ctx.shadowBlur = 0;
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+
+function makeGroundTexture() {
+  const S = 512;
+  const canvas = document.createElement('canvas');
+  canvas.width = S; canvas.height = S;
+  const ctx = canvas.getContext('2d');
+
+  ctx.fillStyle = '#07080e';
+  ctx.fillRect(0, 0, S, S);
+
+  // wet asphalt noise
+  for (let i = 0; i < 2600; i++) {
+    const v = 10 + Math.random() * 20;
+    ctx.fillStyle = `rgba(${v},${v + 5},${v + 14},0.35)`;
+    ctx.fillRect(Math.random() * S, Math.random() * S, 2, 2);
+  }
+
+  // neon street grid
+  const step = S / 4;
+  const cols = ['#00d8ff', '#ff2bd6', '#ffb000', '#a06bff'];
+  for (let i = 0; i <= 4; i++) {
+    const p = i * step;
+    ctx.shadowBlur = 10;
+    ctx.shadowColor = cols[i % cols.length];
+    ctx.strokeStyle = cols[i % cols.length];
+    ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, S); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(S, p); ctx.stroke();
+    ctx.shadowBlur = 0;
+  }
+
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(6, 6);
+  tex.anisotropy = Math.min(4, renderer.capabilities.getMaxAnisotropy());
+  return tex;
+}
+
+// ---------- Ground ----------
+const groundTex = makeGroundTexture();
+const groundMat = new THREE.MeshStandardMaterial({
+  map: groundTex,
+  emissiveMap: groundTex,
+  emissive: new THREE.Color(0xffffff),
+  emissiveIntensity: 0.35,
+  roughness: 0.18,
+  metalness: 0.85,
+  color: 0x1a1f2e
+});
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), groundMat);
+ground.rotation.x = -Math.PI / 2;
+ground.position.y = 0;
+scene.add(ground);
+
+// ---------- City generation ----------
+const palettes = [
+  [NEON_COLORS[0], NEON_COLORS[2], NEON_COLORS[4]],       // cyan / amber / mint
+  [NEON_COLORS[1], NEON_COLORS[3], NEON_COLORS[5]],       // magenta / violet / blue
+  [NEON_COLORS[0], NEON_COLORS[1], NEON_COLORS[3]],       // cyan / magenta / violet
+  [NEON_COLORS[2], NEON_COLORS[4], NEON_COLORS[0]],       // amber / mint / cyan
+  [NEON_COLORS[3], NEON_COLORS[5], NEON_COLORS[1]],       // violet / blue / magenta
+  [NEON_COLORS[0], NEON_COLORS[2], NEON_COLORS[1], NEON_COLORS[3]] // mixed
+];
+
+const buildingTextures = palettes.map((p, i) => makeWindowTexture(p, i));
+const buildingMats = buildingTextures.map(tex => new THREE.MeshStandardMaterial({
+  map: tex,
+  emissiveMap: tex,
+  emissive: new THREE.Color(0xffffff),
+  emissiveIntensity: 0.9,
+  roughness: 0.32,
+  metalness: 0.55,
+  color: 0x8a93a8
+}));
+
+const boxGeo = new THREE.BoxGeometry(1, 1, 1);
+const detailGeo = new THREE.BoxGeometry(1, 1, 1);
+
+let cityGroup = null;
+let buildingMeshes = [];
+let detailMesh = null;
+let buildings = [];
+let hoverBox = null;
+
+function clearCity() {
+  if (cityGroup) {
+    scene.remove(cityGroup);
+    cityGroup.traverse(o => {
+      if (o.isMesh) {
+        o.geometry?.dispose?.();
+        // materials/textures disposed separately below
+      }
+    });
+  }
+  buildingMeshes.forEach(m => {
+    m.material.map?.dispose?.();
+    m.material.dispose?.();
+  });
+  buildingMeshes = [];
+  detailMesh = null;
+  buildings = [];
+}
+
+// ---------- Regenerate ----------
+function regenerateCity() {
+  clearCity();
+
+  cityGroup = new THREE.Group();
+  scene.add(cityGroup);
+
+  const groups = palettes.map(() => []);
+  const details = []; // {pos, scale, color}
+
+  for (let i = 0; i < CITY_N; i++) {
+    for (let j = 0; j < CITY_N; j++) {
+      // leave some empty cells for streets/plazas
+      if (Math.random() < 0.12) continue;
+
+      const cx = (i - (CITY_N - 1) / 2) * SPACING;
+      const cz = (j - (CITY_N - 1) / 2) * SPACING;
+
+      const w = 5 + Math.random() * 4.5;
+      const d = 5 + Math.random() * 4.5;
+
+      // taller near center
+      const dist = Math.hypot(cx, cz) / (CITY_EXTENT * 0.5);
+      const baseH = 10 + Math.random() * 38;
+      const h = baseH * (1.15 - dist * 0.45) + Math.random() * 12;
+
+      const variant = (Math.random() * palettes.length) | 0;
+      const sector = `S${String(i + 1).padStart(2, '0')}-${String(j + 1).padStart(2, '0')}`;
+
+      const b = {
+        x: cx, z: cz, w, d, h,
+        variant, sector,
+        index: buildings.length
+      };
+      buildings.push(b);
+      groups[variant].push(b);
+
+      // rooftop antenna / spire
+      if (Math.random() < 0.55) {
+        const ah = 2 + Math.random() * 7;
+        const ac = NEON_COLORS[(Math.random() * NEON_COLORS.length) | 0];
+        details.push({
+          pos: new THREE.Vector3(cx + (Math.random() - 0.5) * w * 0.5, h + ah / 2, cz + (Math.random() - 0.5) * d * 0.5),
+          scale: new THREE.Vector3(0.25, ah, 0.25),
+          color: ac
+        });
+      }
+
+      // holo-sign on facade / rooftop
+      if (Math.random() < 0.45) {
+        const sc = NEON_COLORS[(Math.random() * NEON_COLORS.length) | 0];
+        const side = Math.random() < 0.5 ? 1 : -1;
+        details.push({
+          pos: new THREE.Vector3(cx + side * (w / 2 + 0.15), h * (0.35 + Math.random() * 0.5), cz),
+          scale: new THREE.Vector3(0.12, 1.5 + Math.random() * 2.5, 0.12),
+          color: sc
+        });
+      }
+    }
+  }
+
+  // Build instanced meshes per texture variant
+  for (let v = 0; v < palettes.length; v++) {
+    const list = groups[v];
+    if (!list.length) continue;
+    const mesh = new THREE.InstancedMesh(boxGeo, buildingMats[v], list.length);
+    mesh.instanceMatrix.setUsage(THREE.StaticDrawUsage);
+
+    const dummy = new THREE.Object3D();
+    const tint = new THREE.Color();
+    for (let k = 0; k < list.length; k++) {
+      const b = list[k];
+      dummy.position.set(b.x, b.h / 2, b.z);
+      dummy.scale.set(b.w, b.h, b.d);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(k, dummy.matrix);
+
+      // slight per-building tint
+      const g = 0.82 + Math.random() * 0.18;
+      tint.setRGB(g, g, g);
+      mesh.setColorAt(k, tint);
+    }
+    mesh.instanceColor.needsUpdate = true;
+    mesh.instanceMatrix.needsUpdate = true;
+    mesh.userData.buildings = list;
+    cityGroup.add(mesh);
+    buildingMeshes.push(mesh);
+  }
+
+  // Details (antennas / signs) instanced
+  if (details.length) {
+    const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+    detailMesh = new THREE.InstancedMesh(detailGeo, mat, details.length);
+    const dummy = new THREE.Object3D();
+    for (let k = 0; k < details.length; k++) {
+      const d = details[k];
+      dummy.position.copy(d.pos);
+      dummy.scale.copy(d.scale);
+      dummy.rotation.set(0, 0, 0);
+      dummy.updateMatrix();
+      detailMesh.setMatrixAt(k, dummy.matrix);
+      detailMesh.setColorAt(k, d.color);
+    }
+    detailMesh.instanceColor.needsUpdate = true;
+    detailMesh.instanceMatrix.needsUpdate = true;
+    cityGroup.add(detailMesh);
+  }
+
+  // Hover highlight box
+  if (hoverBox) {
+    scene.remove(hoverBox);
+    hoverBox.geometry.dispose();
+    hoverBox.material.dispose();
+  }
+  hoverBox = new THREE.Mesh(
+    new THREE.BoxGeometry(1, 1, 1),
+    new THREE.MeshBasicMaterial({
+      color: 0x7ef9ff,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+      toneMapped: false
+    })
+  );
+  hoverBox.visible = false;
+  scene.add(hoverBox);
+
+  // HUD stats
+  document.getElementById('bcount').textContent = buildings.length;
+  document.getElementById('sectors').textContent = CITY_N * CITY_N;
+
+  // reset hover
+  document.getElementById('hover').innerHTML = '<span class="empty">Hover a building to inspect…</span>';
+}
+
+regenerateCity();
+
+// ---------- Flying traffic streaks ----------
+const STREAK_COUNT = 42;
+const streakGeo = new THREE.BoxGeometry(1, 1, 1);
+const streakMat = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
+const streakMesh = new THREE.InstancedMesh(streakGeo, streakMat, STREAK_COUNT);
+streakMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+scene.add(streakMesh);
+
+const streaks = [];
+for (let i = 0; i < STREAK_COUNT; i++) {
+  const c = NEON_COLORS[(Math.random() * NEON_COLORS.length) | 0];
+  const start = new THREE.Vector3(
+    (Math.random() - 0.5) * CITY_EXTENT * 1.1,
+    12 + Math.random() * 55,
+    (Math.random() - 0.5) * CITY_EXTENT * 1.1
+  );
+  const end = new THREE.Vector3(
+    (Math.random() - 0.5) * CITY_EXTENT * 1.1,
+    12 + Math.random() * 55,
+    (Math.random() - 0.5) * CITY_EXTENT * 1.1
+  );
+  streaks.push({
+    start, end,
+    t: Math.random(),
+    speed: 0.08 + Math.random() * 0.18,
+    color: c,
+    weave: Math.random() * 6
+  });
+  streakMesh.setColorAt(i, c);
+}
+streakMesh.instanceColor.needsUpdate = true;
+
+const streakDummy = new THREE.Object3D();
+const zAxis = new THREE.Vector3(0, 0, 1);
+const tmpDir = new THREE.Vector3();
+
+function updateStreaks(dt) {
+  for (let i = 0; i < streaks.length; i++) {
+    const s = streaks[i];
+    s.t += s.speed * dt;
+    if (s.t > 1) s.t -= 1;
+
+    const pos = new THREE.Vector3().lerpVectors(s.start, s.end, s.t);
+    // weave perpendicular
+    pos.y += Math.sin(s.t * Math.PI * 2 + s.weave) * 2.5;
+
+    tmpDir.subVectors(s.end, s.start).normalize();
+    streakDummy.position.copy(pos);
+    streakDummy.scale.set(0.18, 0.18, 2.8);
+    streakDummy.quaternion.setFromUnitVectors(zAxis, tmpDir);
+    streakDummy.updateMatrix();
+    streakMesh.setMatrixAt(i, streakDummy.matrix);
+  }
+  streakMesh.instanceMatrix.needsUpdate = true;
+}
+
+// ---------- Rain ----------
+const rainPositions = new Float32Array(RAIN_MAX * 3);
+const rainVelocities = new Float32Array(RAIN_MAX);
+for (let i = 0; i < RAIN_MAX; i++) {
+  rainPositions[i * 3 + 0] = (Math.random() - 0.5) * CITY_EXTENT * 1.6;
+  rainPositions[i * 3 + 1] = Math.random() * 90;
+  rainPositions[i * 3 + 2] = (Math.random() - 0.5) * CITY_EXTENT * 1.6;
+  rainVelocities[i] = 22 + Math.random() * 28;
+}
+const rainGeo = new THREE.BufferGeometry();
+rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPositions, 3));
+const rainMat = new THREE.PointsMaterial({
+  color: 0x9fd8ff,
+  size: 0.22,
+  transparent: true,
+  opacity: 0.55,
+  depthWrite: false,
+  sizeAttenuation: true
+});
+const rain = new THREE.Points(rainGeo, rainMat);
+scene.add(rain);
+
+let rainIntensity = 0.55;
+function applyRainIntensity() {
+  const count = Math.floor(RAIN_MAX * rainIntensity);
+  rainGeo.setDrawRange(0, count);
+}
+applyRainIntensity();
+
+function updateRain(dt) {
+  const count = Math.floor(RAIN_MAX * rainIntensity);
+  const pos = rainGeo.attributes.position.array;
+  for (let i = 0; i < count; i++) {
+    pos[i * 3 + 1] -= rainVelocities[i] * dt;
+    if (pos[i * 3 + 1] < 0) {
+      pos[i * 3 + 1] = 90;
+      pos[i * 3 + 0] = (Math.random() - 0.5) * CITY_EXTENT * 1.6;
+      pos[i * 3 + 2] = (Math.random() - 0.5) * CITY_EXTENT * 1.6;
+    }
+  }
+  rainGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- Shockwave pulses ----------
+const pulses = [];
+const MAX_PULSES = 8;
+
+const pulseVertexShader = `
+  varying vec2 vUv;
+  void main() {
+    vUv = uv;
+    gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+  }
+`;
+
+const pulseFragmentShader = `
+  precision highp float;
+  varying vec2 vUv;
+  uniform float uRadius;
+  uniform float uWidth;
+  uniform float uAlpha;
+  uniform vec3 uColor;
+  uniform float uCenter; // unused placeholder
+
+  void main() {
+    vec2 p = vUv * 2.0 - 1.0;
+    float dist = length(p);
+    float r = uRadius;
+    float ring = smoothstep(uWidth, 0.0, abs(dist - r));
+    float glow = exp(-abs(dist - r) * 12.0) * 0.6;
+    float a = (ring + glow) * uAlpha;
+    a *= smoothstep(1.0, 0.85, dist); // fade at plane edge
+    gl_FragColor = vec4(uColor * a, a);
+  }
+`;
+
+function spawnPulse(x, z, color) {
+  if (pulses.length >= MAX_PULSES) {
+    const old = pulses.shift();
+    scene.remove(old.mesh);
+    old.mesh.geometry.dispose();
+    old.mesh.material.dispose();
+  }
+
+  const size = CITY_EXTENT * 2.2;
+  const geo = new THREE.PlaneGeometry(size, size);
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: pulseVertexShader,
+    fragmentShader: pulseFragmentShader,
+    uniforms: {
+      uRadius: { value: 0.0 },
+      uWidth: { value: 0.035 },
+      uAlpha: { value: 1.0 },
+      uColor: { value: new THREE.Vector3(color.r, color.g, color.b) },
+      uCenter: { value: 0.0 }
+    },
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.rotation.x = -Math.PI / 2;
+  mesh.position.set(x, 0.08, z);
+  scene.add(mesh);
+
+  pulses.push({
+    mesh, mat,
+    age: 0,
+    duration: 2.6,
+    maxRadius: size * 0.5
+  });
+}
+
+function updatePulses(dt) {
+  for (let i = pulses.length - 1; i >= 0; i--) {
+    const p = pulses[i];
+    p.age += dt;
+    const k = p.age / p.duration;
+    if (k >= 1) {
+      scene.remove(p.mesh);
+      p.mesh.geometry.dispose();
+      p.mesh.material.dispose();
+      pulses.splice(i, 1);
+      continue;
+    }
+    // ease-out expansion
+    const e = 1 - Math.pow(1 - k, 2.2);
+    p.mat.uniforms.uRadius.value = e * p.maxRadius;
+    p.mat.uniforms.uAlpha.value = Math.pow(1 - k, 1.4);
+    p.mat.uniforms.uWidth.value = 0.03 + 0.02 * (1 - k);
+  }
+}
+
+// ---------- Raycasting / hover / click ----------
+const raycaster = new THREE.Raycaster();
+const pointer = new THREE.Vector2();
+let hovered = null;
+
+function setPointerFromEvent(e) {
+  pointer.x = (e.clientX / window.innerWidth) * 2 - 1;
+  pointer.y = -(e.clientY / window.innerHeight) * 2 + 1;
+}
+
+function pickBuilding() {
+  raycaster.setFromCamera(pointer, camera);
+  const hits = raycaster.intersectObjects(buildingMeshes, false);
+  if (!hits.length) return null;
+  const hit = hits[0];
+  const mesh = hit.object;
+  const list = mesh.userData.buildings;
+  const b = list[hit.instanceId];
+  return { building: b, mesh };
+}
+
+renderer.domElement.addEventListener('pointermove', (e) => {
+  setPointerFromEvent(e);
+  const result = pickBuilding();
+  const hoverEl = document.getElementById('hover');
+
+  if (!result) {
+    hovered = null;
+    hoverBox.visible = false;
+    hoverEl.innerHTML = '<span class="empty">Hover a building to inspect…</span>';
+    return;
+  }
+
+  hovered = result.building;
+  const b = hovered;
+  hoverBox.visible = true;
+  hoverBox.position.set(b.x, b.h / 2, b.z);
+  hoverBox.scale.set(b.w + 0.5, b.h + 0.5, b.d + 0.5);
+
+  hoverEl.innerHTML =
+    `<b>${b.sector}</b> · height <b>${b.h.toFixed(1)}m</b><br>` +
+    `footprint ${b.w.toFixed(1)} × ${b.d.toFixed(1)} · variant ${b.variant + 1}`;
+});
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  setPointerFromEvent(e);
+  const result = pickBuilding();
+  if (!result) return;
+  const b = result.building;
+  const c = NEON_COLORS[b.variant % NEON_COLORS.length];
+  spawnPulse(b.x, b.z, c);
+});
+
+// ---------- Idle auto-rotate ----------
+let lastInteraction = performance.now();
+controls.addEventListener('start', () => {
+  lastInteraction = performance.now();
+  controls.autoRotate = false;
+});
+
+// ---------- Post-processing ----------
+const composer = new EffectComposer(renderer);
+composer.addPass(new RenderPass(scene, camera));
+const bloomPass = new UnrealBloomPass(
+  new THREE.Vector2(window.innerWidth, window.innerHeight),
+  0.85,  // strength
+  0.55,  // radius
+  0.55   // threshold
+);
+composer.addPass(bloomPass);
+
+// ---------- HUD controls ----------
+const rainSlider = document.getElementById('rain');
+const rainVal = document.getElementById('rainVal');
+rainSlider.addEventListener('input', () => {
+  rainIntensity = Number(rainSlider.value) / 100;
+  rainVal.textContent = rainSlider.value;
+  applyRainIntensity();
+});
+
+const bloomSlider = document.getElementById('bloom');
+const bloomVal = document.getElementById('bloomVal');
+bloomSlider.addEventListener('input', () => {
+  const v = Number(bloomSlider.value) / 100;
+  bloomPass.strength = v * 0.85;
+  bloomVal.textContent = v.toFixed(2);
+});
+
+const autoOrbitBox = document.getElementById('autoOrbit');
+autoOrbitBox.addEventListener('change', () => {
+  if (!autoOrbitBox.checked) controls.autoRotate = false;
+});
+
+document.getElementById('regen').addEventListener('click', () => {
+  regenerateCity();
+  // reset pulses
+  for (const p of pulses) {
+    scene.remove(p.mesh);
+    p.mesh.geometry.dispose();
+    p.mesh.material.dispose();
+  }
+  pulses.length = 0;
+});
+
+// ---------- Resize ----------
+window.addEventListener('resize', () => {
+  const w = window.innerWidth, h = window.innerHeight;
+  camera.aspect = w / h;
+  camera.updateProjectionMatrix();
+  renderer.setSize(w, h);
+  composer.setSize(w, h);
+  bloomPass.setSize(w, h);
+});
+
+// ---------- Animation loop ----------
+const clock = new THREE.Clock();
+let fpsAccum = 0, fpsFrames = 0;
+const fpsEl = document.getElementById('fps');
+const dcallsEl = document.getElementById('dcalls');
+
+function animate() {
+  requestAnimationFrame(animate);
+  const dt = Math.min(clock.getDelta(), 0.05);
+
+  // idle auto-rotate
+  if (autoOrbitBox.checked && performance.now() - lastInteraction > 5000) {
+    controls.autoRotate = true;
+  }
+
+  controls.update();
+
+  updateStreaks(dt);
+  updateRain(dt);
+  updatePulses(dt);
+
+  composer.render();
+
+  // stats
+  fpsAccum += dt;
+  fpsFrames++;
+  if (fpsAccum >= 0.5) {
+    fpsEl.textContent = Math.round(fpsFrames / fpsAccum);
+    dcallsEl.textContent = renderer.info.render.calls;
+    fpsAccum = 0;
+    fpsFrames = 0;
+  }
+}
+
+animate();
+</script>
+</body>
+</html>

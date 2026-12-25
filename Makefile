@@ -10,13 +10,18 @@ SPEC ?= 0
 VRAM_RESERVE ?= 1024
 PORT ?= 19238
 WEB_PORT ?= 19239
+NEMO_PORT ?= 19242
+NEMO_CTX ?= 65536
+NEMO_VRAM_RESERVE ?= 1400
+NEMO_BUDGET ?= 4096
+NEMO_QUANT ?= IQ2_XXS
 API_URL ?= http://127.0.0.1:$(PORT)/v1/chat/completions
 LABEL ?= rtx3060-strata
 CHECKPOINTS ?= 4096,32768,65536,131072,196608,262144
 THINK ?= off
 EXTRA_ARGS ?=
 
-.PHONY: help setup setup-engine doctor dry server server-256k server-500k web chat cli bench bench-full quality-code context-curve test install-hooks privacy-check clean
+.PHONY: help setup setup-engine setup-nemochonk doctor doctor-nemochonk dry dry-nemochonk server server-256k server-500k server-nemochonk web chat cli bench bench-full quality-code context-curve test install-hooks privacy-check clean
 
 help:
 	@echo ""
@@ -24,11 +29,15 @@ help:
 	@echo "  -------------------------------------------------------------------------------"
 	@echo "  make setup             Download Strata CUDA 13.5, pack incoai DFlash2, & prepare Qwen4 bundle"
 	@echo "  make setup-engine      Install Strata binaries + DFlash2 pack only"
+	@echo "  make setup-nemochonk   Download Strata 0.1.94 + NemoChonk-Nano-95B GSQ-RCO (IQ2_XXS) + DMTP-5"
 	@echo "  make doctor            Inspect GPU (SM/VRAM), RAM, Strata binaries, and bundles"
+	@echo "  make doctor-nemochonk  Inspect NemoChonk-Nano-95B binaries, GGUF, DMTP-5, and guardrails"
 	@echo "  make dry               Preview resolved flags and kernel OOM guardrails without launching"
+	@echo "  make dry-nemochonk     Preview NemoChonk-Nano-95B guardrails & command without launching"
 	@echo "  make server            Start guarded Strata OpenAI API on 127.0.0.1:$(PORT)/v1 (~304K default)"
 	@echo "  make server-256k       Start guarded Strata OpenAI API at 256K context"
 	@echo "  make server-500k       Start guarded Strata OpenAI API at 500K (512,000) context"
+	@echo "  make server-nemochonk  Start guarded NemoChonk-Nano-95B API + Web UI on 127.0.0.1:$(NEMO_PORT)"
 	@echo "  make web               Launch Strata + zero-dep local dark-glass Web Chat UI (:$(WEB_PORT))"
 	@echo "  make chat              Launch Strata + zero-dep streaming Terminal Chat TUI"
 	@echo "  make bench             Run warm 5-workload benchmark (304K & 500K)"
@@ -46,11 +55,20 @@ setup:
 setup-engine:
 	@$(PYTHON) scripts/setup_strata.py --engine-only
 
+setup-nemochonk:
+	@$(PYTHON) scripts/setup_nemochonk.py --quant "$(NEMO_QUANT)" $(if $(MODELS_DIR),--models-dir "$(MODELS_DIR)",)
+
 doctor:
 	@$(PYTHON) scripts/run_strata_safe.py --doctor
 
+doctor-nemochonk:
+	@$(PYTHON) scripts/run_nemochonk_safe.py --doctor
+
 dry:
 	@$(PYTHON) scripts/run_strata_safe.py --model "$(MODEL)" --quant "$(QUANT)" --ctx "$(CTX)" --preset "$(PRESET)" --vision "$(VISION)" --draft-vocab "$(DRAFT_VOCAB)" --spec "$(SPEC)" --vram-reserve-mib "$(VRAM_RESERVE)" --port "$(PORT)" --extra-args "$(EXTRA_ARGS)" --dry-run
+
+dry-nemochonk:
+	@$(PYTHON) scripts/run_nemochonk_safe.py --model "$(MODEL)" --quant "$(QUANT)" --ctx "$(NEMO_CTX)" --vram-reserve-mib "$(NEMO_VRAM_RESERVE)" --reasoning-budget "$(NEMO_BUDGET)" --port "$(NEMO_PORT)" --extra-args "$(EXTRA_ARGS)" --dry-run
 
 server:
 	@$(PYTHON) scripts/run_strata_safe.py --model "$(MODEL)" --quant "$(QUANT)" --ctx "$(CTX)" --preset "$(PRESET)" --vision "$(VISION)" --draft-vocab "$(DRAFT_VOCAB)" --spec "$(SPEC)" --vram-reserve-mib "$(VRAM_RESERVE)" --port "$(PORT)" --extra-args "$(EXTRA_ARGS)"
@@ -60,6 +78,9 @@ server-256k:
 
 server-500k:
 	@$(PYTHON) scripts/run_strata_safe.py --model "$(MODEL)" --quant "$(QUANT)" --ctx 512000 --preset "$(PRESET)" --vision "$(VISION)" --draft-vocab "$(DRAFT_VOCAB)" --spec "$(SPEC)" --vram-reserve-mib "$(VRAM_RESERVE)" --port "$(PORT)" --extra-args "$(EXTRA_ARGS)"
+
+server-nemochonk:
+	@$(PYTHON) scripts/run_nemochonk_safe.py --model "$(MODEL)" --quant "$(QUANT)" --ctx "$(NEMO_CTX)" --vram-reserve-mib "$(NEMO_VRAM_RESERVE)" --reasoning-budget "$(NEMO_BUDGET)" --port "$(NEMO_PORT)" --extra-args "$(EXTRA_ARGS)"
 
 web:
 	@$(PYTHON) scripts/web_chat.py --api-port "$(PORT)" --web-port "$(WEB_PORT)" --quant "$(QUANT)" --ctx "$(CTX)" --vision "$(VISION)" --ensure-server --open-browser
